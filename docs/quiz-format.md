@@ -82,7 +82,10 @@ It is meant to be readable, diffable and editable by hand - and to be shared as 
 | `data` | object | type specific data, see below |
 
 Media paths are **relative to the quiz file**, must not contain `..` and should use a
-known extension. Copy the `assets/` folder when sharing a quiz.
+known extension. Copy the `assets/` folder when sharing a quiz; a single-file export for
+distribution is planned on top of this format (decision Q1).
+
+All point values are rounded half-up to two decimals (decision Q2).
 
 ### `single_choice`
 

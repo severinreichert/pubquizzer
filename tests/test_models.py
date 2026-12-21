@@ -178,6 +178,22 @@ def test_negative_scores_are_rejected():
         AnswerRecord(question_id="q1", scores={"t1": -1.0})
 
 
+def test_scores_and_totals_are_rounded():
+    template = quiz(
+        choice_question(qid="q1", points=1.0),
+        choice_question(qid="q2", points=1.0),
+        choice_question(qid="q3", points=1.0),
+    )
+    run = QuizRun.from_template(template, list(teams(1)))
+    run.record_scores("q1", {"t1": 0.3333333})
+    run.record_scores("q2", {"t1": 0.3333333})
+    run.record_scores("q3", {"t1": 0.3333333})
+    # every single score is rounded, so the total is clean (no float drift)
+    assert run.team_total("t1") == 0.99
+    assert run.totals()["t1"] == 0.99
+    assert sum(record.score("t1") for record in run.records.values()) == 0.99
+
+
 def test_clear_scores():
     template = quiz(choice_question(qid="q1"), choice_question(qid="q2"))
     run = QuizRun.from_template(template, list(teams(1)))

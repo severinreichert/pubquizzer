@@ -21,6 +21,7 @@ from .question_types import (
     ScoringMode,
     SingleChoicePayload,
 )
+from .rounding import round_score
 from .text import normalize, similarity
 
 _EPS = 1e-9
@@ -180,8 +181,8 @@ def clamp_fraction(fraction: float) -> float:
 
 
 def awarded_points(question: Question, fraction: float) -> float:
-    """Turn a fraction into points using ``points * weight`` of the question."""
-    return clamp_fraction(fraction) * question.max_points
+    """Turn a fraction into points using ``points * weight``, rounded half-up (Q2)."""
+    return round_score(clamp_fraction(fraction) * question.max_points)
 
 
 def auto_points(question: Question, answers: Mapping[str, Any]) -> dict[str, float]:

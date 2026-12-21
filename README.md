@@ -105,6 +105,9 @@ entry.
 | D13 | Packaged binaries, Windows 11 target |
 | D14 | MIT licence, public repository, CI enabled |
 | D15 | Fresh-context review after every step, independent audit at milestones |
+| Q1 | Working format stays JSON + `assets/` folder; single-file export later for distribution only |
+| Q2 | Points are rounded half-up to two decimals (`core/rounding.py`) |
+| Q3 | GitHub repository `severinreichert/pubquizzer`, default branch `main`, no coverage gate |
 
 ## Licence
 

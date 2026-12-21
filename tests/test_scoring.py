@@ -136,6 +136,19 @@ def test_auto_points_returns_points_per_team():
     assert auto_points(question, {"t1": ["a"], "t2": ["c"]}) == {"t1": 2.0, "t2": 0.0}
 
 
+def test_points_are_rounded_to_two_decimals():
+    question = choice_question(points=1.0)
+    assert awarded_points(question, 2 / 3) == 0.67
+    assert awarded_points(question, 1 / 3) == 0.33
+
+
+def test_partial_credit_stays_within_two_decimals():
+    question = choice_question(correct=("a", "b", "c"), multiple=True, scoring="partial")
+    for team_id, answer in {"t1": ["a"]}.items():
+        points = auto_points(question, {team_id: answer})[team_id]
+        assert points == 0.33
+
+
 def test_unknown_question_type_has_no_scorer():
     registry = default_registry()
 

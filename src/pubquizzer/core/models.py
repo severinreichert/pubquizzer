@@ -16,6 +16,7 @@ from uuid import uuid4
 from .errors import ValidationError
 from .media import MediaRef
 from .question_types import Payload, QuestionTypeRegistry
+from .rounding import round_score
 
 _HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 
@@ -496,7 +497,7 @@ class QuizRun:
                 f"question '{question_id}' (use allow_bonus for bonus points)"
             )
         record = self.record(question_id)
-        record.scores[team_id] = float(points)
+        record.scores[team_id] = round_score(points)
         self.touch()
 
     def record_scores(
@@ -518,7 +519,7 @@ class QuizRun:
                     f"for question '{question_id}'"
                 )
         record = self.record(question_id)
-        record.scores.update({str(k): float(v) for k, v in scores.items()})
+        record.scores.update({str(k): round_score(v) for k, v in scores.items()})
         if notes:
             record.notes = notes
         self.touch()
@@ -533,7 +534,8 @@ class QuizRun:
 
     # -- results ----------------------------------------------------------
     def team_total(self, team_id: str) -> float:
-        return sum(record.score(team_id) for record in self.records.values())
+        """Sum of all scores of a team, rounded to two decimals (Q2)."""
+        return round_score(sum(record.score(team_id) for record in self.records.values()))
 
     def totals(self) -> dict[str, float]:
         return {team.id: self.team_total(team.id) for team in self.teams}

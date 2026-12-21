@@ -9,7 +9,12 @@ from helpers import choice_question, estimation_question, free_text_question, qu
 from pubquizzer.core.errors import SchemaError, UnknownQuestionType
 from pubquizzer.core.media import MediaRef
 from pubquizzer.core.models import QuizRun, QuizTemplate
-from pubquizzer.core.question_types import default_registry
+from pubquizzer.core.question_types import (
+    MultipleChoicePayload,
+    ScoringMode,
+    SingleChoicePayload,
+    default_registry,
+)
 from pubquizzer.core.quiz_io import (
     RUN_KIND,
     SCHEMA_VERSION,
@@ -23,6 +28,7 @@ from pubquizzer.core.quiz_io import (
     save_quiz,
     save_run,
 )
+from pubquizzer.core.scoring import auto_points
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 SAMPLE_QUIZ = EXAMPLES / "beispiel-quiz.pubquiz.json"
@@ -190,6 +196,110 @@ def test_run_can_be_edited_and_saved_again(tmp_path):
     loaded.record_scores("q1", {"t1": 1.0, "t2": 0.0}, notes="nachgetragen")
     save_run(loaded, path)
     assert load_run(path).records["q1"].notes == "nachgetragen"
+
+
+# -- migration -------------------------------------------------------------
+_OLD_OPTIONS = [
+    {"id": "a", "text": "A"},
+    {"id": "b", "text": "B"},
+    {"id": "c", "text": "C"},
+]
+
+
+def _old_question(qid: str, correct: list[str], multiple: bool, scoring: str) -> dict:
+    """A question in the schema version 1 format."""
+    return {
+        "id": qid,
+        "type": "single_choice",
+        "prompt": f"{qid}?",
+        "data": {
+            "options": _OLD_OPTIONS,
+            "correct": correct,
+            "multiple_correct": multiple,
+            "scoring": scoring,
+        },
+    }
+
+
+def test_schema_version_1_quiz_is_migrated_to_version_2(tmp_path):
+    payload = {
+        "kind": TEMPLATE_KIND,
+        "schema_version": 1,
+        "id": "quiz",
+        "title": "Altes Quiz",
+        "rounds": [
+            {
+                "id": "r1",
+                "questions": [
+                    _old_question("q1", ["a"], False, "all_or_nothing"),
+                    _old_question("q2", ["a", "c"], True, "partial"),
+                    _old_question("q3", ["a", "b"], True, "all_or_nothing"),
+                ],
+            }
+        ],
+    }
+    path = tmp_path / "old.pubquiz.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded = load_quiz(path)
+    single = loaded.question("q1").payload
+    assert isinstance(single, SingleChoicePayload)
+    assert single.correct == "a"
+
+    partial = loaded.question("q2").payload
+    assert isinstance(partial, MultipleChoicePayload)
+    assert partial.correct == ("a", "c")
+    assert partial.scoring is ScoringMode.PARTIAL
+
+    strict = loaded.question("q3").payload
+    assert isinstance(strict, MultipleChoicePayload)
+    assert strict.scoring is ScoringMode.ALL_OR_NOTHING
+
+
+def test_schema_version_1_run_is_migrated(tmp_path):
+    payload = {
+        "kind": RUN_KIND,
+        "schema_version": 1,
+        "run": {
+            "template_id": "quiz",
+            "template_title": "Altes Quiz",
+            "teams": [{"id": "t1", "name": "Team 1"}],
+            "records": [{"question_id": "q1", "scores": {"t1": 1.0}}],
+        },
+        "quiz": {
+            "id": "quiz",
+            "title": "Altes Quiz",
+            "rounds": [
+                {
+                    "id": "r1",
+                    "questions": [_old_question("q1", ["a", "b"], True, "partial")],
+                }
+            ],
+        },
+    }
+    path = tmp_path / "old.pubquizrun.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded = load_run(path)
+    question = loaded.quiz.question("q1")
+    assert question.type == "multiple_choice"
+    assert auto_points(question, {"t1": ["a"]}) == {"t1": 0.5}
+    assert loaded.team_total("t1") == 1.0
+
+
+def test_migrating_twice_is_not_possible_and_versions_stay_strict(tmp_path):
+    """A file that claims an unsupported version is never guessed at."""
+    payload = {
+        "kind": TEMPLATE_KIND,
+        "schema_version": 0,
+        "id": "quiz",
+        "title": "Urväterisches Quiz",
+        "rounds": [],
+    }
+    path = tmp_path / "ancient.pubquiz.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(SchemaError):
+        load_quiz(path)
 
 
 def test_registry_can_be_extended_for_custom_types(tmp_path):

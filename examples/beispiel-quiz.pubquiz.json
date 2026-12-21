@@ -1,6 +1,6 @@
 {
   "kind": "pubquizzer.quiz_template",
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "beispiel-abendfuellend",
   "title": "Abendfüllend: Bier, Musik & Weltwissen",
   "author": "Pubquizzer",
@@ -40,11 +40,7 @@
                 "text": "Bockbier"
               }
             ],
-            "correct": [
-              "a"
-            ],
-            "multiple_correct": false,
-            "scoring": "all_or_nothing"
+            "correct": "a"
           }
         },
         {
@@ -72,11 +68,7 @@
                 "text": "Schlagzeug"
               }
             ],
-            "correct": [
-              "b"
-            ],
-            "multiple_correct": false,
-            "scoring": "all_or_nothing"
+            "correct": "b"
           }
         },
         {
@@ -122,8 +114,8 @@
       "questions": [
         {
           "id": "q-2-1",
-          "type": "single_choice",
-          "prompt": "Welche Städte liegen am Rhein? (2 Antworten)",
+          "type": "multiple_choice",
+          "prompt": "Welche Städte liegen am Rhein? (mehrere Antworten)",
           "points": 2.0,
           "weight": 1.0,
           "data": {
@@ -149,7 +141,6 @@
               "a",
               "c"
             ],
-            "multiple_correct": true,
             "scoring": "partial"
           }
         },

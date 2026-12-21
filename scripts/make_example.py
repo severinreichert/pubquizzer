@@ -28,6 +28,7 @@ from pubquizzer.core.question_types import (  # noqa: E402
     EstimationPayload,
     EstimationScoring,
     FreeTextPayload,
+    MultipleChoicePayload,
     Option,
     ScoringMode,
     SingleChoicePayload,
@@ -96,7 +97,7 @@ def build_quiz() -> QuizTemplate:
                         Option(id="b", text="Altbier"),
                         Option(id="c", text="Bockbier"),
                     ),
-                    correct=("a",),
+                    correct="a",
                 ),
             ),
             Question(
@@ -111,7 +112,7 @@ def build_quiz() -> QuizTemplate:
                         Option(id="b", text="Akkordeon"),
                         Option(id="c", text="Schlagzeug"),
                     ),
-                    correct=("b",),
+                    correct="b",
                 ),
             ),
             Question(
@@ -149,10 +150,10 @@ def build_quiz() -> QuizTemplate:
         questions=(
             Question(
                 id="q-2-1",
-                type="single_choice",
-                prompt="Welche Städte liegen am Rhein? (2 Antworten)",
+                type="multiple_choice",
+                prompt="Welche Städte liegen am Rhein? (mehrere Antworten)",
                 points=2.0,
-                payload=SingleChoicePayload(
+                payload=MultipleChoicePayload(
                     options=(
                         Option(id="a", text="Köln"),
                         Option(id="b", text="Wien"),
@@ -160,7 +161,6 @@ def build_quiz() -> QuizTemplate:
                         Option(id="d", text="Madrid"),
                     ),
                     correct=("a", "c"),
-                    multiple_correct=True,
                     scoring=ScoringMode.PARTIAL,
                 ),
             ),

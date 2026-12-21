@@ -1,6 +1,6 @@
 # Quiz file format
 
-Version: **schema_version 1** · kind: `pubquizzer.quiz_template`
+Version: **schema_version 2** · kind: `pubquizzer.quiz_template`
 
 A quiz is a single UTF-8 JSON file, conventionally named `my-quiz.pubquiz.json`.
 It is meant to be readable, diffable and editable by hand - and to be shared as one file.
@@ -8,7 +8,7 @@ It is meant to be readable, diffable and editable by hand - and to be shared as 
 ```json
 {
   "kind": "pubquizzer.quiz_template",
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "beispiel-abendfuellend",
   "title": "Abendfüllend: Bier, Musik & Weltwissen",
   "author": "Pubquizzer",
@@ -37,9 +37,7 @@ It is meant to be readable, diffable and editable by hand - and to be shared as 
               { "id": "b", "text": "Altbier" },
               { "id": "c", "text": "Bockbier" }
             ],
-            "correct": ["a"],
-            "multiple_correct": false,
-            "scoring": "all_or_nothing"
+            "correct": "a"
           }
         }
       ]
@@ -73,7 +71,7 @@ It is meant to be readable, diffable and editable by hand - and to be shared as 
 | Key | Type | Meaning |
 |---|---|---|
 | `id` | string | required, unique within the quiz |
-| `type` | string | `single_choice`, `free_text`, `estimation` |
+| `type` | string | `single_choice`, `multiple_choice`, `free_text`, `estimation` |
 | `prompt` | string | the question as shown to the teams |
 | `points` | number | base value, must be > 0 |
 | `weight` | number | multiplier for this instance; max points = `points * weight` |
@@ -89,6 +87,26 @@ All point values are rounded half-up to two decimals (decision Q2).
 
 ### `single_choice`
 
+Exactly one option is correct - everything else belongs to `multiple_choice`.
+
+```json
+{
+  "options": [
+    { "id": "a", "text": "Kölsch" },
+    { "id": "b", "text": "Altbier" },
+    { "id": "c", "text": "Bockbier" }
+  ],
+  "correct": "a"
+}
+```
+
+* at least two options, unique `id`s, `correct` must name one of them
+* scoring is always all-or-nothing
+
+### `multiple_choice`
+
+"Select all that apply" - several options may be correct.
+
 ```json
 {
   "options": [
@@ -97,15 +115,14 @@ All point values are rounded half-up to two decimals (decision Q2).
     { "id": "c", "text": "Basel", "media": { "kind": "image", "path": "assets/basel.png" } }
   ],
   "correct": ["a", "c"],
-  "multiple_correct": true,
   "scoring": "partial"
 }
 ```
 
-* at least two options, unique `id`s, `correct` must reference existing options
-* `multiple_correct: true` allows several correct options
-* `scoring`: `all_or_nothing` (default) or `partial` (only meaningful with several
-  correct options: `(hits - wrong) / correct`)
+* `correct` is a non-empty list of option ids, all of them must exist
+* `scoring`: `partial` (default) or `all_or_nothing`
+* partial credit = `(hits - wrong) / number_of_correct`, clipped to 0..1, so a wrong
+  extra option cancels points
 
 ### `free_text`
 
@@ -159,7 +176,7 @@ The automatic result is only a **suggestion** - the host can always change it.
 ```json
 {
   "kind": "pubquizzer.quiz_run",
-  "schema_version": 1,
+  "schema_version": 2,
   "run": {
     "template_id": "beispiel-abendfuellend",
     "template_title": "Abendfüllend",
@@ -188,6 +205,15 @@ clear `UnknownQuestionType` error listing the known types.
 
 ## Versioning
 
-Files carry `schema_version`. A file with a different version is rejected with an
-explicit error instead of being interpreted incorrectly. Future changes therefore bump
-the version and add a migration in `core/quiz_io.py`.
+Files carry `schema_version`. Reading a file works like this:
+
+* `schema_version` newer than this build → rejected with an explicit error
+  (never guess at a format we do not know)
+* older version → migrated step by step through `MIGRATIONS` in `core/quiz_io.py`
+* no migration path for that version → rejected with a clear error
+
+**Version 1 → 2** (this release): `single_choice` carried a `multiple_correct` flag.
+Questions with several correct options are migrated to the separate type
+`multiple_choice` (keeping their `scoring`), all others become plain
+`single_choice` questions with `"correct": "<option id>"`. Both template and run files
+are migrated; `examples/beispiel-quiz.pubquiz.json` is written in version 2.

@@ -7,32 +7,51 @@ from pubquizzer.core.question_types import (
     EstimationPayload,
     EstimationScoring,
     FreeTextPayload,
+    MultipleChoicePayload,
     Option,
     ScoringMode,
     SingleChoicePayload,
 )
 
 
+def _options(names: tuple[str, ...]) -> tuple[Option, ...]:
+    return tuple(Option(id=name, text=f"Option {name}") for name in names)
+
+
 def choice_question(
     qid: str = "q1",
     options: tuple[str, ...] = ("a", "b", "c"),
-    correct: tuple[str, ...] = ("a",),
-    multiple: bool = False,
-    scoring: ScoringMode = ScoringMode.ALL_OR_NOTHING,
+    correct: str = "a",
     points: float = 1.0,
     weight: float = 1.0,
 ) -> Question:
-    payload = SingleChoicePayload(
-        options=tuple(Option(id=o, text=f"Option {o}") for o in options),
-        correct=correct,
-        multiple_correct=multiple,
-        scoring=scoring,
-    )
+    """Single choice question with exactly one correct option."""
     return Question(
         id=qid,
         type="single_choice",
-        payload=payload,
+        payload=SingleChoicePayload(options=_options(options), correct=correct),
         prompt="Welche Antwort ist richtig?",
+        points=points,
+        weight=weight,
+    )
+
+
+def multi_choice_question(
+    qid: str = "q4",
+    options: tuple[str, ...] = ("a", "b", "c", "d"),
+    correct: tuple[str, ...] = ("a", "c"),
+    scoring: ScoringMode = ScoringMode.PARTIAL,
+    points: float = 1.0,
+    weight: float = 1.0,
+) -> Question:
+    """Multiple choice question: several correct options, partial credit."""
+    return Question(
+        id=qid,
+        type="multiple_choice",
+        payload=MultipleChoicePayload(
+            options=_options(options), correct=correct, scoring=scoring
+        ),
+        prompt="Welche Antworten sind richtig?",
         points=points,
         weight=weight,
     )

@@ -79,38 +79,43 @@ class Payload:
         raise NotImplementedError
 
 
+def _validate_options(options: tuple[Option, ...]) -> set[str]:
+    """Shared checks for option based question types."""
+    if len(options) < 2:
+        raise ValidationError("an option based question needs at least 2 options")
+    ids = [option.id for option in options]
+    if len(set(ids)) != len(ids):
+        raise ValidationError("option ids must be unique")
+    return set(ids)
+
+
 @dataclass(slots=True)
 class SingleChoicePayload(Payload):
-    """Single choice: pick one or several of the given options (6)."""
+    """Single choice: exactly one correct option, all or nothing.
+
+    Several correct answers belong to :class:`MultipleChoicePayload`.
+    """
 
     options: tuple[Option, ...] = ()
-    correct: tuple[str, ...] = ()
-    multiple_correct: bool = False
-    scoring: ScoringMode = ScoringMode.ALL_OR_NOTHING
+    correct: str = ""
 
     def __post_init__(self) -> None:
         self.options = tuple(self.options)
-        self.correct = tuple(self.correct)
-        self.scoring = ScoringMode(self.scoring)  # accepts "partial" as well
-        if len(self.options) < 2:
-            raise ValidationError("a single-choice question needs at least 2 options")
-        ids = [option.id for option in self.options]
-        if len(set(ids)) != len(ids):
-            raise ValidationError("option ids must be unique")
-        unknown = [cid for cid in self.correct if cid not in set(ids)]
-        if unknown:
-            raise ValidationError(f"correct option ids not found in options: {unknown}")
-        if not self.multiple_correct and len(self.correct) > 1:
+        ids = _validate_options(self.options)
+        if not self.correct:
+            raise ValidationError("a single-choice question needs one 'correct' option id")
+        if self.correct not in ids:
             raise ValidationError(
-                "more than one correct option requires 'multiple_correct': true"
+                f"correct option '{self.correct}' is not one of the options"
             )
+
+    def correct_ids(self) -> tuple[str, ...]:
+        return (self.correct,)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "options": [option.to_dict() for option in self.options],
-            "correct": list(self.correct),
-            "multiple_correct": self.multiple_correct,
-            "scoring": self.scoring.value,
+            "correct": self.correct,
         }
 
     @classmethod
@@ -118,9 +123,50 @@ class SingleChoicePayload(Payload):
         data = dict(data or {})
         return cls(
             options=tuple(Option.from_dict(o) for o in data.get("options", [])),
+            correct=str(data.get("correct", "")),
+        )
+
+
+@dataclass(slots=True)
+class MultipleChoicePayload(Payload):
+    """Multiple choice: one or more options are correct ("select all that apply").
+
+    ``scoring`` decides between all-or-nothing and partial credit, where a
+    wrong selection reduces the score: ``(hits - wrong) / correct``.
+    """
+
+    options: tuple[Option, ...] = ()
+    correct: tuple[str, ...] = ()
+    scoring: ScoringMode = ScoringMode.PARTIAL
+
+    def __post_init__(self) -> None:
+        self.options = tuple(self.options)
+        self.correct = tuple(self.correct)
+        self.scoring = ScoringMode(self.scoring)  # accepts "partial" as well
+        ids = _validate_options(self.options)
+        if not self.correct:
+            raise ValidationError("a multiple-choice question needs at least one correct option")
+        unknown = [cid for cid in self.correct if cid not in ids]
+        if unknown:
+            raise ValidationError(f"correct option ids not found in options: {unknown}")
+
+    def correct_ids(self) -> tuple[str, ...]:
+        return self.correct
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "options": [option.to_dict() for option in self.options],
+            "correct": list(self.correct),
+            "scoring": self.scoring.value,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any] | None) -> MultipleChoicePayload:
+        data = dict(data or {})
+        return cls(
+            options=tuple(Option.from_dict(o) for o in data.get("options", [])),
             correct=tuple(str(c) for c in data.get("correct", [])),
-            multiple_correct=bool(data.get("multiple_correct", False)),
-            scoring=ScoringMode(data.get("scoring", ScoringMode.ALL_OR_NOTHING.value)),
+            scoring=ScoringMode(data.get("scoring", ScoringMode.PARTIAL.value)),
         )
 
 
@@ -289,10 +335,11 @@ class QuestionTypeRegistry:
 
 
 def default_registry() -> QuestionTypeRegistry:
-    """Registry with the three standard types from the project sheet (5.1)."""
+    """Registry with the standard question types (5.1/5.2)."""
     return QuestionTypeRegistry(
         [
             QuestionType("single_choice", "Single choice", SingleChoicePayload),
+            QuestionType("multiple_choice", "Multiple choice", MultipleChoicePayload),
             QuestionType("free_text", "Free text", FreeTextPayload),
             QuestionType("estimation", "Estimation", EstimationPayload),
         ]

@@ -7,6 +7,7 @@ from pubquizzer.core.question_types import (
     EstimationPayload,
     EstimationScoring,
     FreeTextPayload,
+    MultipleChoicePayload,
     Option,
     Payload,
     QuestionType,
@@ -16,11 +17,16 @@ from pubquizzer.core.question_types import (
 )
 
 
-def test_default_registry_has_the_three_standard_types():
+def test_default_registry_has_the_standard_types():
     registry = default_registry()
-    assert registry.ids() == ("single_choice", "free_text", "estimation")
+    assert registry.ids() == (
+        "single_choice",
+        "multiple_choice",
+        "free_text",
+        "estimation",
+    )
     assert "free_text" in registry
-    assert len(registry) == 3
+    assert len(registry) == 4
 
 
 def test_unknown_type_lists_known_types():
@@ -56,31 +62,33 @@ def test_registry_copy_is_independent():
 # -- single choice ---------------------------------------------------------
 def test_single_choice_needs_two_options():
     with pytest.raises(ValidationError):
-        SingleChoicePayload(options=(Option(id="a", text="A"),), correct=("a",))
+        SingleChoicePayload(options=(Option(id="a", text="A"),), correct="a")
 
 
 def test_single_choice_rejects_duplicate_option_ids():
     with pytest.raises(ValidationError):
         SingleChoicePayload(
             options=(Option(id="a", text="A"), Option(id="a", text="B")),
-            correct=("a",),
+            correct="a",
         )
 
 
-def test_single_choice_rejects_unknown_correct_id():
-    with pytest.raises(ValidationError):
-        SingleChoicePayload(
-            options=(Option(id="a", text="A"), Option(id="b", text="B")),
-            correct=("z",),
-        )
-
-
-def test_single_choice_requires_flag_for_several_correct_options():
+def test_single_choice_requires_a_known_correct_option():
     options = (Option(id="a", text="A"), Option(id="b", text="B"))
     with pytest.raises(ValidationError):
-        SingleChoicePayload(options=options, correct=("a", "b"))
-    payload = SingleChoicePayload(options=options, correct=("a", "b"), multiple_correct=True)
-    assert payload.multiple_correct is True
+        SingleChoicePayload(options=options, correct="z")
+    with pytest.raises(ValidationError):
+        SingleChoicePayload(options=options, correct="")
+
+
+def test_single_choice_has_exactly_one_correct_option():
+    payload = SingleChoicePayload(
+        options=(Option(id="a", text="A"), Option(id="b", text="B")),
+        correct="b",
+    )
+    assert payload.correct_ids() == ("b",)
+    assert "multiple_correct" not in payload.to_dict()
+    assert "scoring" not in payload.to_dict()  # always all-or-nothing
 
 
 def test_option_needs_text_or_media():
@@ -91,10 +99,62 @@ def test_option_needs_text_or_media():
 def test_single_choice_round_trip():
     payload = SingleChoicePayload(
         options=(Option(id="a", text="Kölsch"), Option(id="b", text="Altbier")),
-        correct=("a",),
-        scoring=ScoringMode.PARTIAL,
+        correct="a",
     )
     assert SingleChoicePayload.from_dict(payload.to_dict()) == payload
+
+
+# -- multiple choice -------------------------------------------------------
+def test_multiple_choice_accepts_several_correct_options():
+    payload = MultipleChoicePayload(
+        options=(
+            Option(id="a", text="Köln"),
+            Option(id="b", text="Wien"),
+            Option(id="c", text="Basel"),
+        ),
+        correct=("a", "c"),
+    )
+    assert payload.correct_ids() == ("a", "c")
+
+
+def test_multiple_choice_defaults_to_partial_credit():
+    payload = MultipleChoicePayload(
+        options=(Option(id="a", text="A"), Option(id="b", text="B")),
+        correct=("a",),
+    )
+    assert payload.scoring is ScoringMode.PARTIAL
+
+
+def test_multiple_choice_can_be_all_or_nothing():
+    payload = MultipleChoicePayload(
+        options=(Option(id="a", text="A"), Option(id="b", text="B")),
+        correct=("a", "b"),
+        scoring=ScoringMode.ALL_OR_NOTHING,
+    )
+    assert payload.scoring is ScoringMode.ALL_OR_NOTHING
+
+
+def test_multiple_choice_requires_at_least_one_correct_option():
+    options = (Option(id="a", text="A"), Option(id="b", text="B"))
+    with pytest.raises(ValidationError):
+        MultipleChoicePayload(options=options, correct=())
+
+
+def test_multiple_choice_rejects_unknown_correct_options():
+    with pytest.raises(ValidationError):
+        MultipleChoicePayload(
+            options=(Option(id="a", text="A"), Option(id="b", text="B")),
+            correct=("a", "z"),
+        )
+
+
+def test_multiple_choice_round_trip():
+    payload = MultipleChoicePayload(
+        options=(Option(id="a", text="Köln"), Option(id="b", text="Wien")),
+        correct=("a",),
+        scoring=ScoringMode.ALL_OR_NOTHING,
+    )
+    assert MultipleChoicePayload.from_dict(payload.to_dict()) == payload
 
 
 # -- free text -------------------------------------------------------------

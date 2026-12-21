@@ -17,6 +17,7 @@ from .question_types import (
     EstimationPayload,
     EstimationScoring,
     FreeTextPayload,
+    MultipleChoicePayload,
     Payload,
     ScoringMode,
     SingleChoicePayload,
@@ -45,17 +46,38 @@ def known_scorers() -> tuple[str, ...]:
 
 
 # --------------------------------------------------------------------------
-# single choice
+# option based question types
 # --------------------------------------------------------------------------
+def selected_ids(answer: Any) -> set[str]:
+    """Normalise a team's answer to a set of option ids.
+
+    Accepts a single id (``"a"``), a list (``["a", "c"]``) or ``None``.
+    """
+    if answer is None:
+        return set()
+    if isinstance(answer, str):
+        return {answer}
+    return {str(option_id) for option_id in answer}
+
+
 def score_single_choice_answer(payload: SingleChoicePayload, answer: Any) -> float:
-    """Fraction for one selected set of option ids."""
-    selected = {str(option_id) for option_id in (answer or ())}
+    """Fraction for one selected option id: right or wrong, nothing in between."""
+    return 1.0 if selected_ids(answer) == set(payload.correct_ids()) else 0.0
+
+
+def score_multiple_choice_answer(payload: MultipleChoicePayload, answer: Any) -> float:
+    """Fraction for a selected set of option ids.
+
+    ``all_or_nothing`` requires the exact set; ``partial`` computes
+    ``(hits - wrong) / number_of_correct`` and never goes below zero.
+    """
+    selected = selected_ids(answer)
     correct = set(payload.correct)
     if not correct:
         return 0.0
-    hits = len(selected & correct)
-    wrong = len(selected - correct)
     if payload.scoring is ScoringMode.PARTIAL and len(correct) > 1:
+        hits = len(selected & correct)
+        wrong = len(selected - correct)
         return max(0.0, min(1.0, (hits - wrong) / len(correct)))
     return 1.0 if selected == correct else 0.0
 
@@ -64,6 +86,14 @@ def _scorer_single_choice(payload: Payload, answers: Mapping[str, Any]) -> dict[
     assert isinstance(payload, SingleChoicePayload)
     return {
         team_id: score_single_choice_answer(payload, answer)
+        for team_id, answer in answers.items()
+    }
+
+
+def _scorer_multiple_choice(payload: Payload, answers: Mapping[str, Any]) -> dict[str, float]:
+    assert isinstance(payload, MultipleChoicePayload)
+    return {
+        team_id: score_multiple_choice_answer(payload, answer)
         for team_id, answer in answers.items()
     }
 
@@ -159,6 +189,7 @@ def _scorer_estimation(payload: Payload, answers: Mapping[str, Any]) -> dict[str
 
 
 register_scorer("single_choice", _scorer_single_choice)
+register_scorer("multiple_choice", _scorer_multiple_choice)
 register_scorer("free_text", _scorer_free_text)
 register_scorer("estimation", _scorer_estimation)
 

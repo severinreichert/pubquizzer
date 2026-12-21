@@ -12,7 +12,7 @@ Windows and Linux.
 | Library of quizzes, shareable as a single human readable file | 2.1, 2.2 | core done |
 | Views: Picker, Creator, Scorer, Presenter (separate window) | 3.1-3.4 | planned |
 | Rounds with theme, fixed question order, per-round timer | 4, 10, 11 | core done |
-| Question types: single choice, free text, estimation | 5.1 | core done |
+| Question types: single choice, multiple choice, free text, estimation | 5.1 | core done |
 | Extensible question types, per-instance weight and scoring mode | 5.2, 5.3 | core done |
 | Pastel design + presentation style options | 6.1, 6.2 | planned |
 | Modular code, logic separated from UI, unit tests per module | 7.1-7.3 | done (core) |

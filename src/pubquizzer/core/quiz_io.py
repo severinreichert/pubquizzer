@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +24,8 @@ from .media import MediaRef
 from .models import QuizRun, QuizTemplate, default_theme
 from .question_types import DEFAULT_REGISTRY, QuestionTypeRegistry
 
-SCHEMA_VERSION = 1
+#: Current format version. Bump it and add a migrator when the format changes.
+SCHEMA_VERSION = 2
 TEMPLATE_KIND = "pubquizzer.quiz_template"
 RUN_KIND = "pubquizzer.quiz_run"
 QUIZ_FILE_EXTENSION = ".pubquiz.json"
@@ -82,6 +83,41 @@ def save_run(run: QuizRun, path: str | Path, registry: QuestionTypeRegistry | No
 
 
 # --------------------------------------------------------------------------
+# migrations
+# --------------------------------------------------------------------------
+def _migrate_v1_to_v2(quiz: dict[str, Any]) -> dict[str, Any]:
+    """Schema 1 -> 2: 'single_choice' with several correct options becomes the
+    separate question type 'multiple_choice'.
+    """
+    for round_ in quiz.get("rounds", []):
+        for question in round_.get("questions", []):
+            if question.get("type") != "single_choice":
+                continue
+            data = dict(question.get("data") or {})
+            correct = data.pop("correct", [])
+            if isinstance(correct, str):
+                correct = [correct]
+            correct = [str(cid) for cid in correct]
+            multiple = bool(data.pop("multiple_correct", False)) or len(correct) > 1
+            scoring = data.pop("scoring", None)
+            question["data"] = data
+            if multiple:
+                question["type"] = "multiple_choice"
+                question["data"]["correct"] = correct
+                if scoring:
+                    question["data"]["scoring"] = scoring
+            else:
+                question["data"]["correct"] = correct[0] if correct else ""
+    return quiz
+
+
+#: schema version -> migration to the next version
+MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    1: _migrate_v1_to_v2,
+}
+
+
+# --------------------------------------------------------------------------
 # reading
 # --------------------------------------------------------------------------
 def _read_json(path: str | Path) -> dict[str, Any]:
@@ -96,7 +132,8 @@ def _read_json(path: str | Path) -> dict[str, Any]:
     return data
 
 
-def _check_envelope(data: Mapping[str, Any], expected_kind: str, path: Path) -> None:
+def _check_envelope(data: Mapping[str, Any], expected_kind: str, path: Path) -> dict[str, Any]:
+    """Validate kind and schema version, migrate older files, return the data."""
     kind = data.get("kind")
     if kind != expected_kind:
         raise SchemaError(
@@ -105,11 +142,29 @@ def _check_envelope(data: Mapping[str, Any], expected_kind: str, path: Path) -> 
     version = data.get("schema_version")
     if version is None:
         raise SchemaError(f"{path.name} has no 'schema_version'")
-    if version != SCHEMA_VERSION:
+    try:
+        version = int(version)
+    except (TypeError, ValueError) as exc:
+        raise SchemaError(f"{path.name} has an invalid 'schema_version'") from exc
+    if version > SCHEMA_VERSION:
         raise SchemaError(
             f"{path.name} uses schema version {version}, this build of Pubquizzer "
-            f"supports version {SCHEMA_VERSION}"
+            f"supports up to version {SCHEMA_VERSION}"
         )
+    while version < SCHEMA_VERSION:
+        migration = MIGRATIONS.get(version)
+        if migration is None:
+            raise SchemaError(
+                f"{path.name} uses schema version {version} and no migration to "
+                f"version {version + 1} is available"
+            )
+        quiz = data.get("quiz") if expected_kind == RUN_KIND else data
+        if not isinstance(quiz, dict):
+            raise SchemaError(f"{path.name} has no quiz data to migrate")
+        quiz = migration(quiz)
+        data = {**data, "quiz": quiz} if expected_kind == RUN_KIND else quiz
+        version += 1
+    return data
 
 
 def loads_quiz(text: str, registry: QuestionTypeRegistry | None = None) -> QuizTemplate:
@@ -119,7 +174,7 @@ def loads_quiz(text: str, registry: QuestionTypeRegistry | None = None) -> QuizT
         raise SchemaError(f"quiz file is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise SchemaError("quiz file must contain a JSON object at the top level")
-    _check_envelope(data, TEMPLATE_KIND, Path("<string>"))
+    data = _check_envelope(data, TEMPLATE_KIND, Path("<string>"))
     return QuizTemplate.from_dict(data, registry or DEFAULT_REGISTRY)
 
 
@@ -128,7 +183,7 @@ def load_quiz(
 ) -> QuizTemplate:
     path = Path(path)
     data = _read_json(path)
-    _check_envelope(data, TEMPLATE_KIND, path)
+    data = _check_envelope(data, TEMPLATE_KIND, path)
     return QuizTemplate.from_dict(data, registry or DEFAULT_REGISTRY)
 
 
@@ -139,14 +194,14 @@ def loads_run(text: str, registry: QuestionTypeRegistry | None = None) -> QuizRu
         raise SchemaError(f"run file is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise SchemaError("run file must contain a JSON object at the top level")
-    _check_envelope(data, RUN_KIND, Path("<string>"))
+    data = _check_envelope(data, RUN_KIND, Path("<string>"))
     return QuizRun.from_dict(data, registry or DEFAULT_REGISTRY)
 
 
 def load_run(path: str | Path, registry: QuestionTypeRegistry | None = None) -> QuizRun:
     path = Path(path)
     data = _read_json(path)
-    _check_envelope(data, RUN_KIND, path)
+    data = _check_envelope(data, RUN_KIND, path)
     return QuizRun.from_dict(data, registry or DEFAULT_REGISTRY)
 
 

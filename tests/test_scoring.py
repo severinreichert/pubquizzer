@@ -1,7 +1,14 @@
 from __future__ import annotations
 
 import pytest
-from helpers import choice_question, estimation_question, free_text_question, quiz, teams
+from helpers import (
+    choice_question,
+    estimation_question,
+    free_text_question,
+    multi_choice_question,
+    quiz,
+    teams,
+)
 
 from pubquizzer.core.errors import UnknownQuestionType
 from pubquizzer.core.models import Question, QuizRun, Round
@@ -9,6 +16,7 @@ from pubquizzer.core.question_types import (
     EstimationScoring,
     Payload,
     QuestionType,
+    ScoringMode,
     default_registry,
 )
 from pubquizzer.core.scoring import (
@@ -21,25 +29,43 @@ from pubquizzer.core.scoring import (
 
 # -- single choice ---------------------------------------------------------
 def test_single_choice_exact_answer_scores_full():
-    question = choice_question(correct=("a",))
+    question = choice_question(correct="a")
     assert auto_fractions(question, {"t1": ["a"], "t2": ["b"]}) == {"t1": 1.0, "t2": 0.0}
 
 
-def test_single_choice_all_or_nothing_with_several_correct():
-    question = choice_question(correct=("a", "b"), multiple=True)
-    assert auto_fractions(question, {"t1": ["a"]}) == {"t1": 0.0}
-    assert auto_fractions(question, {"t1": ["a", "b"]}) == {"t1": 1.0}
+def test_single_choice_accepts_a_bare_option_id():
+    question = choice_question(correct="a")
+    assert auto_fractions(question, {"t1": "a"}) == {"t1": 1.0}
 
 
-def test_single_choice_partial_credit():
-    question = choice_question(correct=("a", "b"), multiple=True, scoring="partial")
-    fractions = auto_fractions(question, {"t1": ["a", "c"], "t2": ["a"]})
-    assert fractions["t1"] == pytest.approx(0.0)  # one hit, one wrong -> 0
-    assert fractions["t2"] == pytest.approx(0.5)
+def test_single_choice_rejects_a_second_selection():
+    question = choice_question(correct="a")
+    assert auto_fractions(question, {"t1": ["a", "b"]}) == {"t1": 0.0}
 
 
 def test_single_choice_without_answer_scores_zero():
     question = choice_question()
+    assert auto_fractions(question, {"t1": []}) == {"t1": 0.0}
+
+
+# -- multiple choice -------------------------------------------------------
+def test_multiple_choice_all_or_nothing():
+    question = multi_choice_question(
+        correct=("a", "b"), scoring=ScoringMode.ALL_OR_NOTHING
+    )
+    assert auto_fractions(question, {"t1": ["a"]}) == {"t1": 0.0}
+    assert auto_fractions(question, {"t1": ["a", "b"]}) == {"t1": 1.0}
+
+
+def test_multiple_choice_partial_credit():
+    question = multi_choice_question(correct=("a", "b"), scoring=ScoringMode.PARTIAL)
+    fractions = auto_fractions(question, {"t1": ["a", "c"], "t2": ["a"]})
+    assert fractions["t1"] == 0.0  # one hit, one wrong -> nothing
+    assert fractions["t2"] == 0.5
+
+
+def test_multiple_choice_without_answer_scores_zero():
+    question = multi_choice_question()
     assert auto_fractions(question, {"t1": []}) == {"t1": 0.0}
 
 
@@ -143,10 +169,8 @@ def test_points_are_rounded_to_two_decimals():
 
 
 def test_partial_credit_stays_within_two_decimals():
-    question = choice_question(correct=("a", "b", "c"), multiple=True, scoring="partial")
-    for team_id, answer in {"t1": ["a"]}.items():
-        points = auto_points(question, {team_id: answer})[team_id]
-        assert points == 0.33
+    question = multi_choice_question(correct=("a", "b", "c"), points=1.0)
+    assert auto_points(question, {"t1": ["a"]})["t1"] == 0.33
 
 
 def test_unknown_question_type_has_no_scorer():

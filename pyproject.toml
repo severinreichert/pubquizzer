@@ -18,7 +18,7 @@ classifiers = [
     "Topic :: Games/Entertainment :: Party",
 ]
 
-# Step 1 is the pure-python core, so there are no runtime dependencies yet.
+# The core stays dependency-free; the desktop app needs the "ui" extra.
 dependencies = []
 
 [project.optional-dependencies]

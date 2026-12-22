@@ -3,7 +3,7 @@
 The package is split into:
 
 * :mod:`pubquizzer.core` - pure logic, no UI, no I/O side effects (heavily unit tested).
-* :mod:`pubquizzer.ui` - Qt views (added from step 3 onwards).
+* :mod:`pubquizzer.ui` - Qt views (thin shell, logic stays in core).
 """
 
 from __future__ import annotations

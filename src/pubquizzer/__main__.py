@@ -1,8 +1,8 @@
 """Command line entry point.
 
-The Qt desktop application is added from step 3 on. This CLI already allows
-inspecting quiz files, which is useful while the UI is in progress and makes the
-core package usable without a GUI.
+Running ``python -m pubquizzer`` starts the Qt desktop application (library
+view from step 2 on). The CLI subcommands stay available for quick inspection
+without a GUI.
 
 Usage::
 
@@ -31,6 +31,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     types = subparsers.add_parser("types", help="list question types with automatic scoring")
     types.add_argument("--verbose", action="store_true")
+
+    gui = subparsers.add_parser("gui", help="start the desktop application (default)")
+    gui.add_argument("--folder", type=Path, help="override the library folder for this run")
     return parser
 
 
@@ -73,8 +76,15 @@ def main(argv: list[str] | None = None) -> int:
             print(type_id)
         return 0
 
-    parser.print_help()
-    return 0
+    # no subcommand (or "gui"): start the desktop application
+    from .ui.app import run
+
+    if args.command == "gui" and args.folder is not None:
+        from .core.library import Settings, SettingsStore
+
+        store = SettingsStore()
+        store.save(Settings(library_folder=args.folder, language=store.load().language))
+    return run([sys.argv[0]])
 
 
 if __name__ == "__main__":  # pragma: no cover

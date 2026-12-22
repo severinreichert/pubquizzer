@@ -3,14 +3,14 @@
 Desktop application to **create, present and score pub quizzes** - open source, runs on
 Windows and Linux.
 
-> Status: **Step 1 of 7 implemented** (project skeleton + domain core). No UI yet.
+> Status: **Step 2 of 7 implemented** (domain core + first Qt shell with the library view).
 
 ## What it will do
 
 | Feature | Spec | Status |
 |---|---|---|
 | Library of quizzes, shareable as a single human readable file | 2.1, 2.2 | core done |
-| Views: Picker, Creator, Scorer, Presenter (separate window) | 3.1-3.4 | planned |
+| Views: Picker, Creator, Scorer, Presenter (separate window) | 3.1-3.4 | picker done |
 | Rounds with theme, fixed question order, per-round timer | 4, 10, 11 | core done |
 | Question types: single choice, multiple choice, free text, estimation | 5.1 | core done |
 | Extensible question types, per-instance weight and scoring mode | 5.2, 5.3 | core done |
@@ -28,12 +28,17 @@ Windows and Linux.
 ## Quick start (development)
 
 ```bash
-git clone https://github.com/<you>/pubquizzer && cd pubquizzer
+git clone https://github.com/severinreichert/pubquizzer && cd pubquizzer
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-python -m pip install -e ".[dev]"
-pytest                                                # 100+ unit tests
+python -m pip install -e ".[ui,dev]"
+python -m pubquizzer                                  # start the desktop app
+pytest                                                # 170+ unit tests
 ruff check .
 ```
+
+The library folder is chosen in the app (settings are stored in the platform
+config directory, e.g. `~/.config/pubquizzer/settings.json`). For headless
+environments the Qt tests run with `QT_QPA_PLATFORM=offscreen`.
 
 Inspect a quiz file without any UI:
 
@@ -46,7 +51,8 @@ python -m pubquizzer types
 
 ```
 src/pubquizzer/
-  __main__.py        CLI (interim; the Qt app comes in step 3)
+  __main__.py        CLI + desktop app entry point (default: GUI)
+  i18n.py            lightweight EN/DE translation layer (D12)
   core/              pure logic, no Qt imports - fully unit tested
     errors.py          custom exceptions
     media.py           image/audio/video references next to the quiz file
@@ -55,6 +61,12 @@ src/pubquizzer/
     models.py          QuizTemplate, Round, Question, Team, QuizRun
     scoring.py         scoring rules, automatic suggestions, leaderboard
     quiz_io.py         JSON import/export (templates and runs)
+    library.py         library folder: scan, import/export, delete, settings
+  ui/                thin Qt views, no quiz logic
+    app.py             main window + view stack (QStackedWidget)
+    library_page.py    Pubquiz-Picker (3.1): sections for quizzes and runs
+    detail_dialog.py   read-only quiz/run details
+    settings_dialog.py library folder + language (D2, D12)
 tests/                one test module per core module (+ helpers.py)
 scripts/              make_example.py regenerates the example quiz
 docs/quiz-format.md   documentation of the quiz file format
@@ -76,7 +88,7 @@ entry.
 ## Roadmap
 
 - [x] **Step 1** - repository boilerplate, domain model, JSON schema, unit tests
-- [ ] **Step 2** - library view (open/save/delete/import/export, user chosen folder)
+- [x] **Step 2** - library view (open/save/delete/import/export, user chosen folder)
 - [ ] **Step 3** - creator view (quizzes, rounds, questions)
 - [ ] **Step 4** - scorer view (teams, host-entered scores with automatic suggestions,
       autosave, results)
@@ -108,6 +120,8 @@ entry.
 | Q1 | Working format stays JSON + `assets/` folder; single-file export later for distribution only |
 | Q2 | Points are rounded half-up to two decimals (`core/rounding.py`) |
 | Q3 | GitHub repository `severinreichert/pubquizzer`, default branch `main`, no coverage gate |
+| D16 | Library logic stays Qt-free in `core/library.py`; UI is a thin shell, smoke-tested offscreen |
+| D17 | i18n via small dict-based `tr()` layer (EN default, DE included), not QTranslator files |
 
 ## Licence
 

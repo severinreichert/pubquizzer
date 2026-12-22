@@ -100,6 +100,9 @@ entry.
 
 ## Recorded decisions
 
+The project sheet (`Pubquizzer_requirements.md`) carries a matching "Agreed changes and
+clarifications" section; both lists are kept in sync.
+
 | # | Decision |
 |---|---|
 | D1 | Python + PySide6 + pytest |

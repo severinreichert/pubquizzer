@@ -65,16 +65,14 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
 }
 
 _language = DEFAULT_LANGUAGE
+_SUPPORTED = tuple(_TRANSLATIONS)
+assert DEFAULT_LANGUAGE in _SUPPORTED and set(SUPPORTED_LANGUAGES) <= set(_SUPPORTED)
 
 
 def set_language(language: str) -> None:
     """Activate a language; unknown codes fall back to the default (English)."""
     global _language
     _language = language if language in _SUPPORTED else DEFAULT_LANGUAGE
-
-
-_SUPPORTED = tuple(_TRANSLATIONS)
-assert DEFAULT_LANGUAGE in _SUPPORTED and set(SUPPORTED_LANGUAGES) <= set(_SUPPORTED)
 
 
 def language() -> str:

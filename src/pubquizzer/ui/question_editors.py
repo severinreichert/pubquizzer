@@ -42,12 +42,17 @@ class QuestionEditor(QWidget):
         self.question: dict[str, Any] = {}
         #: callback invoked after every change; the creator page marks dirty
         self.changed = None
+        #: True while load() rebuilds widgets; suppresses spurious notifies
+        self._loading = False
 
     # -- interface used by the creator page -------------------------------
     def load(self, question: dict[str, Any]) -> None:
         self.question = question
-        self._build()
-        self._populate()
+        self._loading = True
+        try:
+            self._populate()
+        finally:
+            self._loading = False
 
     def apply(self) -> None:
         """Write widgets into ``self.question['data']`` (called on changes)."""
@@ -57,6 +62,8 @@ class QuestionEditor(QWidget):
 
     # -- helpers ------------------------------------------------------------
     def _notify(self) -> None:
+        if self._loading:
+            return
         self.apply()
         if self.changed is not None:
             self.changed()

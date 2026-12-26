@@ -44,7 +44,6 @@ from ..core.creator import (
     move_question,
     move_round,
     remove_question,
-    remove_round,
 )
 from ..core.errors import PubquizzerError
 from ..core.question_types import DEFAULT_REGISTRY
@@ -340,6 +339,8 @@ class CreatorPage(QWidget):
         return item.data(0, Qt.UserRole) if item is not None else None
 
     def _selection_changed(self) -> None:
+        if self.draft is not None:
+            self._sync_panels()  # keep edits of the panel we are leaving
         selection = self._current_item_data()
         if self.draft is None or selection is None:
             self.current_selection = None
@@ -402,22 +403,16 @@ class CreatorPage(QWidget):
     @staticmethod
     def _set_guarded(widget, value) -> None:
         """Set a widget value without triggering the dirty signal."""
-        for signal_name in ("textChanged", "valueChanged"):
-            signal = getattr(widget, signal_name, None)
-            if signal is not None:
-                signal.blockSignals(True)
+        widget.blockSignals(True)
         try:
             if isinstance(widget, QPlainTextEdit):
                 widget.setPlainText(value)
-            elif isinstance(widget, QSpinBox) or isinstance(widget, QDoubleSpinBox):
+            elif isinstance(widget, (QSpinBox, QDoubleSpinBox)):
                 widget.setValue(value)
             else:
                 widget.setText(value)
         finally:
-            for signal_name in ("textChanged", "valueChanged"):
-                signal = getattr(widget, signal_name, None)
-                if signal is not None:
-                    signal.blockSignals(False)
+            widget.blockSignals(False)
 
     # ------------------------------------------------------------------
     # actions
@@ -532,9 +527,13 @@ class CreatorPage(QWidget):
             target = stack[0]
         else:
             target = stack[0].child(r_index) if stack[0].childCount() > r_index else None
-            if kind == "question" and target is not None and q_index is not None:
-                if target.childCount() > q_index:
-                    target = target.child(q_index)
+            if (
+                kind == "question"
+                and target is not None
+                and q_index is not None
+                and target.childCount() > q_index
+            ):
+                target = target.child(q_index)
         if target is not None:
             self.tree.setCurrentItem(target)
 
@@ -557,9 +556,33 @@ class CreatorPage(QWidget):
     # ------------------------------------------------------------------
     # saving (D19/D20)
     # ------------------------------------------------------------------
+    def _sync_panels(self) -> None:
+        """Write the visible panel widgets back into the draft."""
+        selection = self.current_selection
+        if self.draft is None or selection is None:
+            return
+        kind, r_index, q_index = selection
+        if kind == "quiz":
+            self.draft["title"] = self.quiz_title_edit.text()
+            self.draft["author"] = self.quiz_author_edit.text()
+            self.draft["description"] = self.quiz_desc_edit.toPlainText()
+        elif kind == "round" and r_index is not None:
+            round_draft = self.draft["rounds"][r_index]
+            round_draft["title"] = self.round_title_edit.text()
+            round_draft["duration_seconds"] = self.round_timer_spin.value()
+        elif kind == "question" and r_index is not None and q_index is not None:
+            question = self.draft["rounds"][r_index]["questions"][q_index]
+            question["prompt"] = self.prompt_edit.toPlainText()
+            question["points"] = self.points_spin.value()
+            question["weight"] = self.weight_spin.value()
+            question["notes"] = self.notes_edit.toPlainText()
+            if self.editor is not None:
+                self.editor.apply()
+
     def _mark_dirty(self, *_args) -> None:
         if self.draft is None:
             return
+        self._sync_panels()
         if not self.dirty:
             self.dirty = True
         self._refresh_status()
@@ -585,6 +608,7 @@ class CreatorPage(QWidget):
         """Validate and write the draft; ``silent`` is used by autosave."""
         if self.draft is None or self.path is None:
             return False
+        self._sync_panels()
         quiz, problems = build_quiz(self.draft)
         if quiz is None:
             if not silent:

@@ -15,8 +15,10 @@ pyside = pytest.importorskip("PySide6")  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from pubquizzer import i18n  # noqa: E402
+from pubquizzer.core.creator import load_draft  # noqa: E402
 from pubquizzer.core.library import Settings, SettingsStore  # noqa: E402
 from pubquizzer.ui.app import MainWindow  # noqa: E402
+from pubquizzer.ui.creator_page import CreatorPage  # noqa: E402
 from pubquizzer.ui.detail_dialog import DetailDialog  # noqa: E402
 from pubquizzer.ui.library_page import LibraryPage  # noqa: E402
 
@@ -103,3 +105,89 @@ def test_german_retranslate(qapp, store):
         assert page.buttons["new"].text() == "Neues Quiz"
     finally:
         i18n.set_language("en")
+
+
+# --------------------------------------------------------------------------
+# creator (step 3)
+# --------------------------------------------------------------------------
+@pytest.fixture
+def example_copy(tmp_path):
+    """A writable copy of the example quiz so saves never touch examples/."""
+    import shutil
+
+    src = sorted(EXAMPLES.glob("*.pubquiz.json"))[0]
+    target = tmp_path / src.name
+    shutil.copy(src, target)
+    return target
+
+
+def test_creator_opens_example_quiz(qapp, example_copy):
+    page = CreatorPage()
+    page.open_quiz(example_copy)
+    assert page.dirty is False
+    quiz_item = page.tree.topLevelItem(0)
+    assert quiz_item.text(0) == "Quiz"
+    assert quiz_item.childCount() == 2  # both rounds
+    assert quiz_item.child(0).childCount() == 4  # questions in round 1
+    assert page.current_selection[0] == "quiz"
+    assert page.quiz_title_edit.text()  # quiz panel filled
+    assert "Ready" in page.status.text()
+
+
+def test_creator_selection_switches_panels(qapp, example_copy):
+    page = CreatorPage()
+    page.open_quiz(example_copy)
+    quiz_item = page.tree.topLevelItem(0)
+    round_item = quiz_item.child(0)
+    question_item = round_item.child(0)
+
+    page.tree.setCurrentItem(round_item)
+    assert page.current_selection == ("round", 0, None)
+    assert page.panels.currentIndex() == 1
+
+    page.tree.setCurrentItem(question_item)
+    assert page.current_selection == ("question", 0, 0)
+    assert page.panels.currentIndex() == 2
+    assert page.prompt_edit.toPlainText()
+    assert page.editor is not None
+
+
+def test_creator_dirty_flag_and_save_roundtrip(qapp, example_copy):
+    page = CreatorPage()
+    states = []
+    page.state_changed.connect(lambda: states.append(page.dirty))
+    page.open_quiz(example_copy)
+
+    page.quiz_title_edit.setText("Neu bearbeiteter Titel")
+    assert page.dirty is True
+    assert True in states  # dirty transition emitted for the title bar
+
+    assert page.save(silent=True) is True
+    assert page.dirty is False
+    assert load_draft(example_copy)["title"] == "Neu bearbeiteter Titel"
+
+
+def test_creator_save_blocked_while_invalid(qapp, example_copy):
+    page = CreatorPage()
+    page.open_quiz(example_copy)
+    page.quiz_title_edit.setText("   ")  # empty title is invalid
+    assert page.save(silent=True) is False
+    assert page.dirty is True
+    assert "problem" in page.status.text()
+
+
+def test_creator_duplicate_question_roundtrip(qapp, example_copy):
+    page = CreatorPage()
+    page.open_quiz(example_copy)
+    quiz_item = page.tree.topLevelItem(0)
+    page.tree.setCurrentItem(quiz_item.child(0).child(1))
+
+    page.duplicate_button.click()
+    assert page.dirty is True
+    assert page.current_selection == ("question", 0, 2)
+
+    assert page.save(silent=True) is True
+    draft = load_draft(example_copy)
+    questions = draft["rounds"][0]["questions"]
+    assert len(questions) == 5
+    assert questions[1]["id"] != questions[2]["id"]

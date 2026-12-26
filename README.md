@@ -3,14 +3,14 @@
 Desktop application to **create, present and score pub quizzes** - open source, runs on
 Windows and Linux.
 
-> Status: **Step 2 of 7 implemented** (domain core + first Qt shell with the library view).
+> Status: **Step 3 of 7 implemented** (domain core, library view, creator view).
 
 ## What it will do
 
 | Feature | Spec | Status |
 |---|---|---|
 | Library of quizzes, shareable as a single human readable file | 2.1, 2.2 | core done |
-| Views: Picker, Creator, Scorer, Presenter (separate window) | 3.1-3.4 | picker done |
+| Views: Picker, Creator, Scorer, Presenter (separate window) | 3.1-3.4 | picker + creator done |
 | Rounds with theme, fixed question order, per-round timer | 4, 10, 11 | core done |
 | Question types: single choice, multiple choice, free text, estimation | 5.1 | core done |
 | Extensible question types, per-instance weight and scoring mode | 5.2, 5.3 | core done |
@@ -89,7 +89,7 @@ entry.
 
 - [x] **Step 1** - repository boilerplate, domain model, JSON schema, unit tests
 - [x] **Step 2** - library view (open/save/delete/import/export, user chosen folder)
-- [ ] **Step 3** - creator view (quizzes, rounds, questions)
+- [x] **Step 3** - creator view (quizzes, rounds, questions)
 - [ ] **Step 4** - scorer view (teams, host-entered scores with automatic suggestions,
       autosave, results)
 - [ ] **Step 5** - presenter window (question display, answer reveal, dual monitor,

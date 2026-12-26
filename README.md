@@ -125,6 +125,11 @@ clarifications" section; both lists are kept in sync.
 | Q3 | GitHub repository `severinreichert/pubquizzer`, default branch `main`, no coverage gate |
 | D16 | Library logic stays Qt-free in `core/library.py`; UI is a thin shell, smoke-tested offscreen |
 | D17 | i18n via small dict-based `tr()` layer (EN default, DE included), not QTranslator files |
+| D18 | Creator is a view-stack page (tree + detail panel); library keeps the read-only detail view plus a separate "Edit…" action |
+| D19 | Creator validates strictly: draft widgets in the UI, save blocked until fully valid, all problems listed at once |
+| D20 | Explicit save (Ctrl+S, dirty title, leave-prompt) plus optional debounced autosave in settings (off by default) |
+| D21 | Creator edits round titles, per-round timers and quiz/round theme colours; reordering via up/down + duplicate, position-indexed core logic so drag & drop can follow later |
+| D22 | Dedicated editors for all four question types via an extensible per-type editor registry; unknown types fall back to raw JSON |
 
 ## Licence
 

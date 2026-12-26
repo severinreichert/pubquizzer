@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -53,6 +54,12 @@ class SettingsDialog(QDialog):
         language_row.addStretch(1)
         layout.addLayout(language_row)
 
+        self.autosave_check = QCheckBox(
+            tr("Autosave in the creator (only while the quiz is valid)")
+        )
+        self.autosave_check.setChecked(bool(settings.autosave))
+        layout.addWidget(self.autosave_check)
+
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -69,5 +76,6 @@ class SettingsDialog(QDialog):
         return Settings(
             library_folder=Path(folder) if folder else None,
             language=str(self.language_box.currentData()),
+            autosave=bool(self.autosave_check.isChecked()),
         )
 

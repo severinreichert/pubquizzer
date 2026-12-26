@@ -1,12 +1,13 @@
-"""Application shell: QApplication + main window with a view stack (step 2).
+"""Application shell: QApplication + main window with a view stack (steps 2-3).
 
-Later steps add pages to the stack (creator, scorer); the presenter gets its
-own top-level window (step 5). The window itself contains no quiz logic.
+The scorer joins the stack in step 4; the presenter gets its own top-level
+window in step 5. The window itself contains no quiz logic.
 """
 
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from PySide6.QtWidgets import (
     QApplication,
@@ -16,29 +17,66 @@ from PySide6.QtWidgets import (
 )
 
 from .. import APP_NAME, __version__
+from ..core.errors import PubquizzerError
 from ..core.library import SettingsStore
 from ..i18n import set_language, tr
+from .creator_page import CreatorPage
 from .library_page import LibraryPage
 from .settings_dialog import SettingsDialog
 
 
 class MainWindow(QMainWindow):
-    """Top level window; currently shows only the library page (step 2)."""
+    """Top level window with the library page and the creator page (steps 2-3)."""
 
     def __init__(self, store: SettingsStore, parent=None) -> None:
         super().__init__(parent)
         self.store = store
         self.settings = store.load()
         self.setWindowTitle(APP_NAME)
-        self.resize(760, 560)
+        self.resize(900, 600)
 
         self.stack = QStackedWidget(self)
         self.setCentralWidget(self.stack)
-        self.library_page = LibraryPage(store, self.stack)
+        self.library_page = LibraryPage(store, self.stack, on_edit=self.open_creator)
         self.stack.addWidget(self.library_page)
+        self.creator_page = CreatorPage(self.stack)
+        self.creator_page.back_requested.connect(self._show_library)
+        self.creator_page.state_changed.connect(self._update_title)
+        self.stack.addWidget(self.creator_page)
+        self.creator_page.autosave_enabled = self.settings.autosave
 
         self._build_menus()
         self.retranslate()
+
+    # -- view switching ----------------------------------------------------
+    def open_creator(self, path: str | Path) -> None:
+        """Open a quiz template file in the creator page (D18)."""
+        try:
+            self.creator_page.open_quiz(path)
+        except (OSError, PubquizzerError) as exc:
+            QMessageBox.warning(self, tr("Creator"), str(exc))
+            return
+        self.creator_page.autosave_enabled = self.settings.autosave
+        self.stack.setCurrentWidget(self.creator_page)
+        self._update_title()
+
+    def _show_library(self) -> None:
+        if not self.creator_page.confirm_leave():
+            return
+        self.creator_page.draft = None
+        self.creator_page.path = None
+        self.creator_page.dirty = False
+        self.stack.setCurrentWidget(self.library_page)
+        self.library_page.refresh()
+        self._update_title()
+
+    def _update_title(self) -> None:
+        if self.stack.currentWidget() is self.creator_page:
+            name = self.creator_page.path.name if self.creator_page.path else tr("Creator")
+            mark = " *" if self.creator_page.dirty else ""
+            self.setWindowTitle(f"{name}{mark} - {APP_NAME}")
+        else:
+            self.setWindowTitle(APP_NAME)
 
     def _build_menus(self) -> None:
         menu_bar = self.menuBar()
@@ -59,6 +97,7 @@ class MainWindow(QMainWindow):
         self.store.save(self.settings)
         set_language(self.settings.language)
         self.library_page.settings = self.settings
+        self.creator_page.autosave_enabled = self.settings.autosave
         self.retranslate()
 
     def _about(self) -> None:
@@ -76,6 +115,8 @@ class MainWindow(QMainWindow):
         self.help_menu.menuAction().setText(tr("Help"))
         self.about_action.setText(tr("About Pubquizzer"))
         self.library_page.retranslate()
+        self.creator_page.retranslate()
+        self._update_title()
 
 
 def run(argv: list[str] | None = None) -> int:

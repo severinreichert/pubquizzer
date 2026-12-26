@@ -51,12 +51,14 @@ _TOOLBAR: tuple[tuple[str, str], ...] = (
 class LibraryPage(QWidget):
     """Lists templates and running quizzes in separate sections."""
 
-    def __init__(self, store, parent: QWidget | None = None) -> None:
+    def __init__(self, store, parent: QWidget | None = None, on_edit=None) -> None:
         """``store`` is a :class:`core.library.SettingsStore` (or anything with
-        ``load()``/``save()``), which keeps this page testable."""
+        ``load()``/``save()``), which keeps this page testable. ``on_edit`` is a
+        callable ``path -> None`` that opens the creator (step 3, D18)."""
         super().__init__(parent)
         self.store = store
         self.settings = store.load()
+        self.on_edit = on_edit
         self.scan = LibraryScan(folder=None)
         self.buttons: dict[str, QPushButton] = {}
 
@@ -157,14 +159,10 @@ class LibraryPage(QWidget):
             QMessageBox.warning(self, tr("New quiz"), str(exc))
             return
         self.refresh()
-        QMessageBox.information(
-            self,
-            tr("New quiz"),
-            f"{path.name}\n\n"
-            + tr(
-                "Question editing arrives in step 3; the file was created so it is ready there."
-            ),
-        )
+        if self.on_edit is not None:
+            self.on_edit(path)
+        else:
+            QMessageBox.information(self, tr("New quiz"), str(path))
 
     def _action_import(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(
@@ -219,7 +217,7 @@ class LibraryPage(QWidget):
     def _open_selected(self) -> None:
         entry = self._selected_entry()
         if entry is not None:
-            DetailDialog(entry, self).exec()
+            DetailDialog(entry, self, on_edit=self.on_edit).exec()
 
     # -- translation ------------------------------------------------------
     def retranslate(self) -> None:

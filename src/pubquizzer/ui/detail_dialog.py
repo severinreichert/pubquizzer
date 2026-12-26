@@ -1,9 +1,15 @@
-"""Read-only detail view for a quiz or run file (step 2, until step 3/4 land)."""
+"""Read-only detail view for a quiz or run file (step 2, D18: "Edit…" from step 3)."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QPushButton, QTreeWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QDialog,
+    QHBoxLayout,
+    QPushButton,
+    QTreeWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..core.errors import PubquizzerError
 from ..core.library import KIND_RUN, LibraryEntry
@@ -25,9 +31,15 @@ def _row(tree: QTreeWidget, parent: QTreeWidget.TopLevelItem | None, left: str, 
 class DetailDialog(QDialog):
     """Rounds and questions of a quiz template, or teams of a running quiz."""
 
-    def __init__(self, entry: LibraryEntry, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        entry: LibraryEntry,
+        parent: QWidget | None = None,
+        on_edit=None,
+    ) -> None:
         super().__init__(parent)
         self.entry = entry
+        self.on_edit = on_edit
         self.setWindowTitle(
             tr("Run details") if entry.kind == KIND_RUN else tr("Quiz details")
         )
@@ -36,10 +48,24 @@ class DetailDialog(QDialog):
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels([tr("Title"), tr("Questions")])
         layout.addWidget(self.tree)
-        close_row = QPushButton(tr("Close"))
-        close_row.clicked.connect(self.accept)
-        layout.addWidget(close_row, 0, Qt.AlignRight)
+        buttons = QHBoxLayout()
+        self.edit_button = QPushButton(tr("Edit…"))
+        self.edit_button.setEnabled(
+            on_edit is not None and entry.kind != KIND_RUN and entry.readable
+        )
+        self.edit_button.clicked.connect(self._edit)
+        buttons.addWidget(self.edit_button)
+        buttons.addStretch(1)
+        close_button = QPushButton(tr("Close"))
+        close_button.clicked.connect(self.accept)
+        buttons.addWidget(close_button)
+        layout.addLayout(buttons)
         self._fill()
+
+    def _edit(self) -> None:
+        if self.on_edit is not None and self.entry.readable:
+            self.accept()
+            self.on_edit(self.entry.path)
 
     def _fill(self) -> None:
         entry = self.entry

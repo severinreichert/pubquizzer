@@ -68,6 +68,8 @@ class Settings:
 
     library_folder: Path | None = None
     language: str = DEFAULT_LANGUAGE
+    #: optional debounced autosave in the creator (step 3, D20; off by default)
+    autosave: bool = False
 
     def __post_init__(self) -> None:
         if self.language not in SUPPORTED_LANGUAGES:
@@ -94,12 +96,14 @@ class SettingsStore:
         return Settings(
             library_folder=Path(folder) if isinstance(folder, str) and folder else None,
             language=str(language),
+            autosave=bool(data.get("autosave", False)),
         )
 
     def save(self, settings: Settings) -> None:
         payload = {
             "library_folder": str(settings.library_folder) if settings.library_folder else None,
             "language": settings.language,
+            "autosave": bool(settings.autosave),
         }
         self.directory.mkdir(parents=True, exist_ok=True)
         temp = self.path.with_suffix(".tmp")

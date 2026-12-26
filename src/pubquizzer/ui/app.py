@@ -51,6 +51,8 @@ class MainWindow(QMainWindow):
     # -- view switching ----------------------------------------------------
     def open_creator(self, path: str | Path) -> None:
         """Open a quiz template file in the creator page (D18)."""
+        if not self.creator_page.confirm_leave():
+            return
         try:
             self.creator_page.open_quiz(path)
         except (OSError, PubquizzerError) as exc:
@@ -77,6 +79,13 @@ class MainWindow(QMainWindow):
             self.setWindowTitle(f"{name}{mark} - {APP_NAME}")
         else:
             self.setWindowTitle(APP_NAME)
+
+    def closeEvent(self, event) -> None:  # noqa: N802 (Qt naming)
+        """Prompt for unsaved changes before closing (sheet 3.2)."""
+        if not self.creator_page.confirm_leave():
+            event.ignore()
+            return
+        event.accept()
 
     def _build_menus(self) -> None:
         menu_bar = self.menuBar()

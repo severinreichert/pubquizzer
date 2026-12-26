@@ -191,3 +191,64 @@ def test_creator_duplicate_question_roundtrip(qapp, example_copy):
     questions = draft["rounds"][0]["questions"]
     assert len(questions) == 5
     assert questions[1]["id"] != questions[2]["id"]
+
+
+def test_main_window_close_prompted_when_dirty(qapp, store, tmp_path, example_copy, monkeypatch):
+    """Closing the window with unsaved changes must not silently lose them."""
+    from PySide6.QtGui import QCloseEvent
+    from PySide6.QtWidgets import QMessageBox
+
+    store.save(Settings(library_folder=tmp_path))
+    window = MainWindow(store)
+    window.open_creator(example_copy)
+    window.creator_page.quiz_title_edit.setText("Unsaved title")
+    assert window.creator_page.dirty is True
+
+    # Simulate the user pressing "Cancel" in the unsaved-changes prompt.
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.Cancel),
+    )
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert event.isAccepted() is False
+
+    # "Discard" accepts the close.
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard),
+    )
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert event.isAccepted() is True
+
+
+def test_open_creator_protects_dirty_draft(qapp, store, tmp_path, example_copy, monkeypatch):
+    """Opening another quiz must prompt before replacing a dirty draft."""
+    import shutil
+
+    from PySide6.QtWidgets import QMessageBox
+
+    other = tmp_path / "other.pubquiz.json"
+    shutil.copy(sorted(EXAMPLES.glob("*.pubquiz.json"))[0], other)
+
+    store.save(Settings(library_folder=tmp_path))
+    window = MainWindow(store)
+    window.open_creator(example_copy)
+    window.creator_page.quiz_title_edit.setText("Unsaved title")
+
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.Cancel),
+    )
+    window.open_creator(other)
+    assert window.creator_page.path == example_copy  # still on the dirty quiz
+
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.Save),
+    )
+    window.open_creator(other)
+    assert window.creator_page.path == other
+    # "Save" wrote the dirty draft to disk before switching.
+    assert load_draft(example_copy)["title"] == "Unsaved title"

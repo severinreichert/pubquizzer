@@ -31,3 +31,8 @@ library/
 
 # Packaging
 *.spec.bak
+build-onefile/
+AppDir/
+linuxdeploy-*.AppImage
+appimagetool-*.AppImage
+*.AppImage

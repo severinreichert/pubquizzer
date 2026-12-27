@@ -95,6 +95,29 @@ A **running quiz** (`*.pubquizrun.json`) stores its own snapshot of the template
 and scores, so it can be corrected, resumed and re-scored later without touching the library
 entry.
 
+## Packaging
+
+Packaged binaries are built with PyInstaller in two layouts (onedir and
+onefile) for Windows and Linux; Linux additionally ships an AppImage. Every
+release artifact is smoke-tested (`--version`, headless) in CI before it is
+attached to the GitHub Release.
+
+```bash
+python -m pip install -e ".[ui,packaging]"
+# onedir (recommended for local use)
+pyinstaller packaging/pubquizzer.spec --distpath dist/onedir --workpath build
+# onefile
+PUBQUIZZER_ONEFILE=1 pyinstaller packaging/pubquizzer.spec \
+    --distpath dist/onefile --workpath build-onefile      # Windows: $env:PUBQUIZZER_ONEFILE="1"
+```
+
+The binaries are windowed (no console); the `info`/`types` CLI stays
+available via `python -m pubquizzer` from a source checkout. Release builds
+run automatically on `v*` tags (`.github/workflows/release.yml`); the shared
+build workflow can also be triggered manually or runs when packaging files
+change. Windows installers and further backlog items are collected in
+[`docs/v2-backlog.md`](docs/v2-backlog.md).
+
 ## Roadmap
 
 - [x] **Step 1** - repository boilerplate, domain model, JSON schema, unit tests
@@ -104,9 +127,9 @@ entry.
       autosave, results)
 - [x] **Step 5** - presenter window (question display, answer reveal, dual monitor,
       per-round timer with time-up signal)
-- [ ] **Step 6** - design pass: pastel themes, presentation styles, icons
-- [ ] **Step 7** - packaging (Windows/Linux binaries) and v2 backlog (more question types,
-      media UI, i18n polish)
+- [x] **Step 6** - design pass: pastel theme presets, presentation styles, app styling
+- [x] **Step 7** - packaging (Windows/Linux binaries, onedir + onefile + AppImage) and
+      v2 backlog (`docs/v2-backlog.md`)
 
 ## Licence
 

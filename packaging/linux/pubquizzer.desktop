@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Pubquizzer
+Comment=Create, present and score pub quizzes
+Exec=pubquizzer
+Terminal=false
+Categories=Game;

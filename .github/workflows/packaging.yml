@@ -1,0 +1,91 @@
+name: Packaging
+
+# Builds the packaged binaries (onedir + onefile) on Windows and Linux and
+# smoke-tests them headlessly. Called by release.yml on version tags
+# (option C, step 7); also runnable manually, and automatically when
+# packaging-relevant files change on main.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "packaging/**"
+      - "pyproject.toml"
+      - ".github/workflows/packaging.yml"
+      - ".github/workflows/release.yml"
+
+env:
+  VERSION: ${{ github.ref_name }}
+
+jobs:
+  build:
+    name: Package (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: ubuntu-latest
+            name: Linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[ui,packaging]"
+      - name: Build onedir
+        shell: bash
+        run: pyinstaller packaging/pubquizzer.spec --distpath dist/onedir --workpath build
+      - name: Build onefile
+        shell: bash
+        env:
+          PUBQUIZZER_ONEFILE: "1"
+        run: pyinstaller packaging/pubquizzer.spec --distpath dist/onefile --workpath build-onefile
+      # The release gate (step 7 decision): a packaged binary that cannot
+      # even answer --version never reaches a release.
+      - name: Smoke test packaged binaries
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          # onedir lands in dist/onedir/pubquizzer/, onefile is the bare
+          # dist/onefile/pubquizzer[.exe] (verified with a local build)
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            dist/onedir/pubquizzer/pubquizzer.exe --version
+            dist/onefile/pubquizzer.exe --version
+          else
+            dist/onedir/pubquizzer/pubquizzer --version
+            dist/onefile/pubquizzer --version
+          fi
+      - name: Package archives (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/onedir/pubquizzer -DestinationPath "pubquizzer-$env:VERSION-windows-onedir.zip"
+          Copy-Item dist/onefile/pubquizzer.exe "pubquizzer-$env:VERSION-windows.exe"
+      - name: Package archives + AppImage (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          tar -czf "pubquizzer-$VERSION-linux-onedir.tar.gz" -C dist/onedir pubquizzer
+          mkdir -p AppDir/usr/bin
+          cp -r dist/onedir/pubquizzer/. AppDir/usr/bin/
+          cp packaging/linux/pubquizzer.desktop AppDir/
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage appimagetool-x86_64.AppImage
+          PATH="$PWD:$PATH" ./linuxdeploy-x86_64.AppImage --appdir AppDir --output appimage
+          mv ./*.AppImage "pubquizzer-$VERSION-linux-x86_64.AppImage"
+          APPIMAGE_EXTRACT_AND_RUN=1 "./pubquizzer-$VERSION-linux-x86_64.AppImage" --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pubquizzer-${{ env.VERSION }}-${{ matrix.name }}
+          path: pubquizzer-${{ env.VERSION }}-*
+          if-no-files-found: error

@@ -57,6 +57,10 @@ It is meant to be readable, diffable and editable by hand - and to be shared as 
 | `theme` | object | pastel colours used as the default for all rounds |
 | `rounds` | array | question rounds, played in the given order |
 
+The theme holds plain colour strings only. The curated presets in the creator
+(Cream & Mint, Blush, Sky, Lavender, Sage, Slate) are just these three values,
+so the format is unchanged by presets and stays hand-editable.
+
 ## Round
 
 | Key | Type | Meaning |

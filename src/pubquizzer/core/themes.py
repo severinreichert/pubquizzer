@@ -97,9 +97,34 @@ def check_style(style: str) -> str:
 
 
 def check_font_pt(value: object) -> int:
-    """Clamp ``value`` to the nearest allowed font size (never raises)."""
+    """Clamp ``value`` to the nearest allowed font size (never raises).
+
+    ``OverflowError`` is covered too: Python's ``json`` accepts the bare
+    literal ``Infinity``, and ``int(inf)`` raises that instead of
+    ``ValueError`` (step 6 audit F1).
+    """
     try:
         points = int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return DEFAULT_FONT_PT
     return min(FONT_SIZES, key=lambda size: (abs(size - points), size))
+
+
+def readable_on(hex_color: str) -> str:
+    """Black or white text colour with the best contrast on ``hex_color``.
+
+    Controls painted directly on an accent colour (presenter buttons and
+    combos) need this: light text on the mid-blue Slate accent failed WCAG
+    at ~2:1 (step 6 audit F2). Uses the WCAG relative-luminance threshold;
+    unparseable colours fall back to black text.
+    """
+    try:
+        digits = hex_color.strip().lstrip("#")
+        channels = [int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+    except (AttributeError, ValueError):
+        return "#000000"
+    linear = [
+        c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
+    ]
+    luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    return "#FFFFFF" if luminance < 0.179 else "#000000"

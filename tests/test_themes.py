@@ -16,6 +16,7 @@ from pubquizzer.core.themes import (
     check_style,
     find_preset,
     get_preset,
+    readable_on,
 )
 
 
@@ -77,3 +78,19 @@ def test_check_font_pt_clamps_to_nearest_allowed():
 @pytest.mark.parametrize("value", [None, "x", 3.7, object()])
 def test_check_font_pt_never_raises(value):
     assert check_font_pt(value) in FONT_SIZES
+
+
+def test_check_font_pt_survives_infinity():
+    # audit F1: json accepts the literal `Infinity`, and int(inf) raises
+    # OverflowError rather than ValueError
+    assert check_font_pt(float("inf")) == DEFAULT_FONT_PT
+    assert check_font_pt(float("-inf")) == DEFAULT_FONT_PT
+
+
+def test_readable_on_picks_contrasting_text():
+    # audit F2: light text on the mid-blue Slate accent failed WCAG (~2:1),
+    # so controls on an accent need a luminance-based text colour
+    assert readable_on("#8FA8C8") == "#000000"  # slate accent: dark text wins
+    assert readable_on("#A8D5BA") == "#000000"  # mint accent: dark text
+    assert readable_on("#3A3F4A") == "#FFFFFF"  # dark background: light text
+    assert readable_on("nonsense") == "#000000"  # unparseable: safe default

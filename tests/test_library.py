@@ -68,6 +68,15 @@ def test_settings_presenter_options_are_sanitised(tmp_path):
     assert loaded.presenter_font_pt == 20
 
 
+def test_settings_infinite_font_falls_back(tmp_path):
+    # audit F1: python's json parses the bare literal `Infinity`; loading
+    # must not crash the app at startup
+    store = SettingsStore(tmp_path)
+    store.path.write_text('{"presenter_font_pt": Infinity}', encoding="utf-8")
+    loaded = store.load()
+    assert loaded.presenter_font_pt == 20
+
+
 def test_settings_corrupt_file_falls_back(tmp_path):
     store = SettingsStore(tmp_path)
     store.path.write_text("{not json", encoding="utf-8")

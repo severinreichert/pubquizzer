@@ -652,8 +652,10 @@ def test_creator_preset_combo_matches_and_applies(qapp, example_copy):
     assert page.quiz_theme.buttons["accent"].color() == blush.accent
 
     # clearing falls back to “(custom)” - empty colours are not a preset
-    page.quiz_theme._clear()
+    # (via the real button, audit F5: exercise the public wiring)
+    page.quiz_theme.clear_button.click()
     assert combo.currentData() == ""
+    assert not page.quiz_theme.buttons["background"].color()
 
 
 def test_presenter_style_and_font_options(qapp):
@@ -704,3 +706,46 @@ def test_main_window_remembers_presenter_options(qapp, store, tmp_path):
     assert saved.presenter_style == "compact"
     assert saved.presenter_font_pt == 28
     window.presenter.close()
+
+
+# --------------------------------------------------------------------------
+# step 6 audit fixes (2026-12-27): F2 readable control text on accents,
+# F3 style/font labels survive retranslate
+# --------------------------------------------------------------------------
+def test_presenter_controls_use_readable_text_on_dark_accent(qapp):
+    from helpers import choice_question
+
+    from pubquizzer.core.models import QuizTemplate, Round
+    from pubquizzer.core.themes import get_preset
+    from pubquizzer.ui.presenter_window import PresenterWindow
+
+    slate = get_preset("slate")
+    assert slate is not None
+    quiz = QuizTemplate(
+        id="quiz-slate",
+        title="Slate quiz",
+        rounds=(Round(id="r1", title="Round", questions=(choice_question("q1"),)),),
+        theme=slate.to_theme(),
+    )
+    window = PresenterWindow(quiz)
+    qss = window.styleSheet()
+    # controls on the mid-blue accent get dark text, body text keeps the
+    # theme foreground (audit F2)
+    assert f"QPushButton {{ background-color: {slate.accent}; color: #000000;" in qss
+    assert f"QComboBox {{ background-color: {slate.accent}; color: #000000;" in qss
+    assert f"QWidget {{ background-color: {slate.background}; color: {slate.foreground};" in qss
+
+
+def test_presenter_retranslate_covers_style_and_font_labels(qapp):
+    from pubquizzer.i18n import set_language
+    from pubquizzer.ui.presenter_window import PresenterWindow
+
+    window = PresenterWindow(_presenter_quiz())
+    try:
+        set_language("de")
+        window.retranslate()
+    finally:
+        set_language("en")
+    # audit F3: the control labels were built inline and stayed English
+    assert window.style_label.text() == "Stil:"
+    assert window.font_label.text() == "Schrift:"

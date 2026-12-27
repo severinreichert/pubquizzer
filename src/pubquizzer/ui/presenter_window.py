@@ -41,6 +41,7 @@ from ..core.themes import (
     STYLE_NAMES,
     check_font_pt,
     check_style,
+    readable_on,
 )
 from ..i18n import tr
 
@@ -137,7 +138,8 @@ class PresenterWindow(QWidget):
         self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
         controls.addWidget(self.fullscreen_button)
 
-        controls.addWidget(QLabel(tr("Style:")))
+        self.style_label = QLabel(tr("Style:"))
+        controls.addWidget(self.style_label)
         self.style_box = QComboBox()
         for style_id in STYLE_NAMES:
             self.style_box.addItem(tr(STYLE_NAMES[style_id]), style_id)
@@ -145,7 +147,8 @@ class PresenterWindow(QWidget):
         self.style_box.currentIndexChanged.connect(self._style_chosen)
         controls.addWidget(self.style_box)
 
-        controls.addWidget(QLabel(tr("Font:")))
+        self.font_label = QLabel(tr("Font:"))
+        controls.addWidget(self.font_label)
         self.font_box = QComboBox()
         for size in FONT_SIZES:
             self.font_box.addItem(f"{size} pt", size)
@@ -385,12 +388,15 @@ class PresenterWindow(QWidget):
         foreground = theme.foreground or "#3B3B3B"
         accent = theme.accent or "#A8D5BA"
         size = self._effective_font_pt()
+        # controls sit on the accent colour, so their text needs its own
+        # readable colour (step 6 audit F2 - light text failed on Slate)
+        control_text = readable_on(accent)
         self.setStyleSheet(
             f"QWidget {{ background-color: {background}; color: {foreground};"
             f" font-size: {size}pt; }}"
-            f" QPushButton {{ background-color: {accent}; color: {foreground};"
+            f" QPushButton {{ background-color: {accent}; color: {control_text};"
             f" padding: 8px 18px; font-size: 12pt; }}"
-            f" QComboBox {{ background-color: {accent}; color: {foreground};"
+            f" QComboBox {{ background-color: {accent}; color: {control_text};"
             f" padding: 4px 10px; font-size: 12pt; }}"
         )
 
@@ -398,6 +404,8 @@ class PresenterWindow(QWidget):
         self.setWindowTitle(tr("Presenter"))
         self.prev_button.setText(tr("← Previous"))
         self.next_button.setText(tr("Next →"))
+        self.style_label.setText(tr("Style:"))
+        self.font_label.setText(tr("Font:"))
         self.timer_button.setText(tr("Start timer"))
         self.fullscreen_button.setText(tr("Fullscreen"))
         for index in range(self.style_box.count()):

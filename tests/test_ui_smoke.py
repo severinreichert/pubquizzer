@@ -193,6 +193,23 @@ def test_creator_duplicate_question_roundtrip(qapp, example_copy):
     assert questions[1]["id"] != questions[2]["id"]
 
 
+def test_creator_add_question_menu(qapp, example_copy):
+    """The 'Add question' button menu must be populated on show (InstantPopup
+    never emits `clicked`), and triggering an entry must append a question."""
+    page = CreatorPage()
+    page.open_quiz(example_copy)
+    page.tree.setCurrentItem(page.tree.topLevelItem(0).child(0))  # round 1
+
+    menu = page.add_question_button.menu()
+    menu.aboutToShow.emit()  # what QToolButton does when the button is clicked
+    assert len(menu.actions()) >= 5  # four types + separator + custom entry
+
+    before = len(load_draft(example_copy)["rounds"][0]["questions"])
+    menu.actions()[0].trigger()  # first registered question type
+    assert page.dirty is True
+    assert page.current_selection == ("question", 0, before)
+
+
 def test_main_window_close_prompted_when_dirty(qapp, store, tmp_path, example_copy, monkeypatch):
     """Closing the window with unsaved changes must not silently lose them."""
     from PySide6.QtGui import QCloseEvent

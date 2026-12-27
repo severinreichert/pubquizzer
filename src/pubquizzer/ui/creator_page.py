@@ -200,7 +200,9 @@ class CreatorPage(QWidget):
         self.add_question_button = QToolButton()
         self.add_question_button.setPopupMode(QToolButton.InstantPopup)
         self.add_question_button.setMenu(QMenu(self))
-        self.add_question_button.clicked.connect(self._show_type_menu)
+        # InstantPopup never emits `clicked`; the menu must be (re)built right
+        # before it is shown so it is also fresh after a language switch.
+        self.add_question_button.menu().aboutToShow.connect(self._show_type_menu)
         toolbar.addWidget(self.add_question_button)
 
         for key, slot in (("up", lambda: self._move(1)), ("down", lambda: self._move(-1))):

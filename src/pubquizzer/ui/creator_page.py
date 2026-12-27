@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QColorDialog,
+    QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
@@ -48,6 +49,7 @@ from ..core.creator import (
 from ..core.errors import PubquizzerError
 from ..core.question_types import DEFAULT_REGISTRY
 from ..core.quiz_io import save_quiz
+from ..core.themes import PRESETS, find_preset, get_preset
 from ..i18n import tr
 from .question_editors import create_editor
 
@@ -90,12 +92,23 @@ class _ColorButton(QPushButton):
 
 
 class _ThemeGroup(QWidget):
-    """Background/foreground/accent pickers plus an inherit/clear button."""
+    """Preset palette combo plus background/foreground/accent pickers.
+
+    The combo offers the curated pastel presets (step 6); picking one fills
+    the three colours, custom colours still work and simply mark the theme
+    as “(custom)” (6.1).
+    """
 
     def __init__(self, parent=None):
         super().__init__(parent)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        self.preset_box = QComboBox()
+        self.preset_box.addItem(tr("(custom)"), "")
+        for preset in PRESETS:
+            self.preset_box.addItem(tr(preset.name), preset.id)
+        self.preset_box.currentIndexChanged.connect(self._preset_chosen)
+        layout.addWidget(self.preset_box)
         self.buttons: dict[str, _ColorButton] = {}
         for name in ("background", "foreground", "accent"):
             button = _ColorButton()
@@ -116,6 +129,33 @@ class _ThemeGroup(QWidget):
         self._target = theme
         for name, button in self.buttons.items():
             button.set_color(str(theme.get(name, "")))
+        preset = find_preset(
+            str(theme.get("background", "")),
+            str(theme.get("foreground", "")),
+            str(theme.get("accent", "")),
+        )
+        self.preset_box.blockSignals(True)
+        index = self.preset_box.findData(preset.id if preset else "")
+        self.preset_box.setCurrentIndex(max(index, 0))
+        self.preset_box.blockSignals(False)
+
+    def _preset_chosen(self, _index: int) -> None:
+        """Fill the three colour fields with the selected preset (step 6)."""
+        preset_id = self.preset_box.currentData()
+        if not preset_id or self._target is None:
+            return  # “(custom)”: keep manual editing
+        preset = get_preset(str(preset_id))
+        if preset is None:
+            return
+        for name, value in (
+            ("background", preset.background),
+            ("foreground", preset.foreground),
+            ("accent", preset.accent),
+        ):
+            self._target[name] = value
+            self.buttons[name].set_color(value)
+        if self.changed is not None:
+            self.changed()
 
     def _changed(self, _name: str) -> None:
         if self._target is not None and self.changed is not None:
@@ -127,10 +167,16 @@ class _ThemeGroup(QWidget):
         for name in self.buttons:
             self._target[name] = ""
             self.buttons[name].set_color("")
+        self.preset_box.blockSignals(True)
+        self.preset_box.setCurrentIndex(0)  # “(custom)” - empty is not a preset
+        self.preset_box.blockSignals(False)
         if self.changed is not None:
             self.changed()
 
     def retranslate(self) -> None:
+        self.preset_box.setItemText(0, tr("(custom)"))
+        for index, preset in enumerate(PRESETS, start=1):
+            self.preset_box.setItemText(index, tr(preset.name))
         for button in self.buttons.values():
             button.set_color(button.color())
         self.clear_button.setText(tr("Clear"))

@@ -170,6 +170,19 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "Question {n} of {total}": "Frage {n} von {total}",
         "Round {n}: {title}": "Runde {n}: {title}",
         "Accepted answers:": "Akzeptierte Antworten:",
+        # design pass (step 6)
+        "Style:": "Stil:",
+        "Font:": "Schrift:",
+        "(custom)": "(eigene)",
+        "Classic": "Klassisch",
+        "Grid": "Raster",
+        "Compact": "Kompakt",
+        "Cream & Mint": "Creme & Minze",
+        "Blush": "Rosé",
+        "Sky": "Himmelblau",
+        "Lavender": "Lavendel",
+        "Sage": "Salbei",
+        "Slate": "Schiefer",
     },
 }
 

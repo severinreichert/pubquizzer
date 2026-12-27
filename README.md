@@ -3,7 +3,7 @@
 Desktop application to **create, present and score pub quizzes** - open source, runs on
 Windows and Linux.
 
-> Status: **Step 5 of 7 implemented** (domain core, library view, creator view, scorer view, presenter window).
+> Status: **Step 6 of 7 implemented** (domain core, library view, creator view, scorer view, presenter window, design pass).
 
 ## What it does
 
@@ -17,7 +17,7 @@ Windows and Linux.
 | Question types: single choice, multiple choice, free text, estimation | done |
 | Rounds with theme, fixed question order, optional per-round timer | done |
 | English and German interface | done |
-| Pastel design + presentation style options | planned |
+| Pastel design: preset palettes, presentation styles (classic/grid/compact), font sizes | done |
 
 ## Tech stack
 
@@ -65,6 +65,7 @@ src/pubquizzer/
     rounding.py        half-up score rounding to two decimals
     quiz_io.py         JSON import/export (templates and runs)
     library.py         library folder: scan, import/export, delete, settings
+    themes.py          pastel theme presets + presentation style options
   ui/                thin Qt views, no quiz logic
     app.py             main window + view stack (QStackedWidget)
     library_page.py    picker: sections for quizzes and running quizzes
@@ -74,6 +75,8 @@ src/pubquizzer/
     scorer_page.py     score a running quiz (rounds x teams, leaderboard)
     team_dialog.py     team names when starting a run
     settings_dialog.py library folder + language
+    presenter_window.py presentation window (styles, timer, reveal)
+    styles.py          soft pastel stylesheet for the app shell
 tests/                one test module per core module (+ helpers.py)
 scripts/              make_example.py regenerates the example quiz
 docs/quiz-format.md   documentation of the quiz file format

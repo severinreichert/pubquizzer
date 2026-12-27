@@ -46,6 +46,28 @@ def test_settings_round_trip(tmp_path):
     assert loaded.language == "de"
 
 
+def test_settings_presenter_options_round_trip(tmp_path):
+    store = SettingsStore(tmp_path)
+    store.save(Settings(presenter_style="grid", presenter_font_pt=28))
+    loaded = store.load()
+    assert loaded.presenter_style == "grid"
+    assert loaded.presenter_font_pt == 28
+
+
+def test_settings_presenter_options_are_sanitised(tmp_path):
+    settings = Settings(presenter_style="bogus", presenter_font_pt=13)
+    assert settings.presenter_style == "classic"
+    assert settings.presenter_font_pt == 14  # nearest allowed size
+    # unknown values in an old/edited file fall back too
+    store = SettingsStore(tmp_path)
+    store.path.write_text(
+        '{"presenter_style": "weird", "presenter_font_pt": "huge"}', encoding="utf-8"
+    )
+    loaded = store.load()
+    assert loaded.presenter_style == "classic"
+    assert loaded.presenter_font_pt == 20
+
+
 def test_settings_corrupt_file_falls_back(tmp_path):
     store = SettingsStore(tmp_path)
     store.path.write_text("{not json", encoding="utf-8")

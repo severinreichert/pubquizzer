@@ -36,6 +36,7 @@ from .quiz_io import (
     save_quiz,
     save_run,
 )
+from .themes import DEFAULT_FONT_PT, DEFAULT_STYLE, check_font_pt, check_style
 
 #: kind values used by :class:`LibraryEntry`
 KIND_QUIZ = "quiz"
@@ -71,10 +72,15 @@ class Settings:
     language: str = DEFAULT_LANGUAGE
     #: optional debounced autosave in the creator (step 3, D20; off by default)
     autosave: bool = False
+    #: presenter presentation style and base font size (step 6)
+    presenter_style: str = DEFAULT_STYLE
+    presenter_font_pt: int = DEFAULT_FONT_PT
 
     def __post_init__(self) -> None:
         if self.language not in SUPPORTED_LANGUAGES:
             self.language = DEFAULT_LANGUAGE
+        self.presenter_style = check_style(self.presenter_style)
+        self.presenter_font_pt = check_font_pt(self.presenter_font_pt)
 
 
 class SettingsStore:
@@ -98,6 +104,8 @@ class SettingsStore:
             library_folder=Path(folder) if isinstance(folder, str) and folder else None,
             language=str(language),
             autosave=bool(data.get("autosave", False)),
+            presenter_style=str(data.get("presenter_style", DEFAULT_STYLE)),
+            presenter_font_pt=check_font_pt(data.get("presenter_font_pt", DEFAULT_FONT_PT)),
         )
 
     def save(self, settings: Settings) -> None:
@@ -105,6 +113,8 @@ class SettingsStore:
             "library_folder": str(settings.library_folder) if settings.library_folder else None,
             "language": settings.language,
             "autosave": bool(settings.autosave),
+            "presenter_style": settings.presenter_style,
+            "presenter_font_pt": int(settings.presenter_font_pt),
         }
         self.directory.mkdir(parents=True, exist_ok=True)
         temp = self.path.with_suffix(".tmp")

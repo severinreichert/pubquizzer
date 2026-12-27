@@ -627,3 +627,80 @@ def test_presenter_has_default_size_for_centering(qapp):
     # centres sensibly
     assert window.width() >= 640
     assert window.height() >= 480
+
+
+# --------------------------------------------------------------------------
+# step 6: design pass - preset palettes, presentation styles, remembered
+# --------------------------------------------------------------------------
+
+def test_creator_preset_combo_matches_and_applies(qapp, example_copy):
+    from pubquizzer.core.themes import get_preset
+    from pubquizzer.ui.creator_page import CreatorPage
+
+    page = CreatorPage()
+    page.open_quiz(example_copy)
+    combo = page.quiz_theme.preset_box
+    # the example quiz uses the Cream & Mint preset colours exactly
+    assert combo.currentData() == "cream-mint"
+
+    # picking a preset fills the three colour fields and marks the draft dirty
+    blush = get_preset("blush")
+    assert blush is not None
+    combo.setCurrentIndex(combo.findData("blush"))
+    assert page.dirty
+    assert page.quiz_theme.buttons["background"].color() == blush.background
+    assert page.quiz_theme.buttons["accent"].color() == blush.accent
+
+    # clearing falls back to “(custom)” - empty colours are not a preset
+    page.quiz_theme._clear()
+    assert combo.currentData() == ""
+
+
+def test_presenter_style_and_font_options(qapp):
+    from PySide6.QtWidgets import QGridLayout
+
+    from pubquizzer.ui.presenter_window import PresenterWindow
+
+    window = PresenterWindow(_presenter_quiz(), style="grid", font_pt=28)
+    assert window.style == "grid"
+    assert isinstance(window.options_container.layout(), QGridLayout)
+    assert window._effective_font_pt() == 28
+
+    emissions = []
+    window.options_changed.connect(lambda style, font: emissions.append((style, font)))
+
+    # compact: single column with scaled-down text, change reported
+    window.style_box.setCurrentIndex(window.style_box.findData("compact"))
+    assert emissions == [("compact", 28)]
+    assert window._effective_font_pt() == round(28 * 0.75)
+    assert not isinstance(window.options_container.layout(), QGridLayout)
+
+    # font change carries the current style
+    window.font_box.setCurrentIndex(window.font_box.findData(20))
+    assert emissions[-1] == ("compact", 20)
+
+    # unknown constructor values fall back safely
+    fallback = PresenterWindow(_presenter_quiz(), style="bogus", font_pt=3)
+    assert fallback.style == "classic"
+    assert fallback.font_pt == 14
+
+
+def test_main_window_remembers_presenter_options(qapp, store, tmp_path):
+    run_path = _start_test_run(tmp_path)
+    store.save(
+        Settings(library_folder=tmp_path, presenter_style="grid", presenter_font_pt=28)
+    )
+    window = MainWindow(store)
+    window.open_scorer(run_path)
+    window.scorer_page._present()
+    assert window.presenter is not None
+    assert window.presenter.style == "grid"
+    assert window.presenter.font_pt == 28
+
+    # changing the style in the presenter persists into the settings
+    style_box = window.presenter.style_box
+    style_box.setCurrentIndex(style_box.findData("compact"))
+    saved = store.load()
+    assert saved.presenter_style == "compact"
+    assert saved.presenter_font_pt == 28
+    window.presenter.close()

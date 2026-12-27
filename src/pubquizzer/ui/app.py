@@ -6,6 +6,7 @@ window in step 5. The window itself contains no quiz logic.
 
 from __future__ import annotations
 
+import contextlib
 import sys
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from .library_page import LibraryPage
 from .presenter_window import PresenterWindow
 from .scorer_page import ScorerPage
 from .settings_dialog import SettingsDialog
+from .styles import APP_QSS
 
 
 class MainWindow(QMainWindow):
@@ -92,9 +94,23 @@ class MainWindow(QMainWindow):
         """
         if self.presenter is not None:
             self.presenter.close()
-        self.presenter = PresenterWindow(quiz, self)
+        self.presenter = PresenterWindow(
+            quiz,
+            style=self.settings.presenter_style,
+            font_pt=self.settings.presenter_font_pt,
+            parent=self,
+        )
+        # remember style/font changes in the settings (step 6)
+        self.presenter.options_changed.connect(self._presenter_options_changed)
         self.presenter.show()
         self.presenter.go_to_second_screen()
+
+    def _presenter_options_changed(self, style: str, font_pt: int) -> None:
+        self.settings.presenter_style = style
+        self.settings.presenter_font_pt = font_pt
+        # keep the in-memory choice even if writing the settings fails
+        with contextlib.suppress(OSError):
+            self.store.save(self.settings)
 
     def _show_library(self) -> None:
         if not self.creator_page.confirm_leave():
@@ -174,6 +190,7 @@ def run(argv: list[str] | None = None) -> int:
     """Start the desktop application; returns the Qt event loop result."""
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName(APP_NAME)
+    app.setStyleSheet(APP_QSS)  # soft pastel shell styling (step 6, 6.1)
     store = SettingsStore()
     settings = store.load()
     set_language(settings.language)

@@ -537,3 +537,93 @@ def test_main_window_opens_presenter(qapp, store, tmp_path):
     assert window.presenter is not None
     assert window.presenter.quiz.title == "Scorer quiz"
     window.presenter.close()
+
+
+# --------------------------------------------------------------------------
+# step 5 audit fixes (2026-12-27): F1 retranslate keeps state, F3 option
+# letters wrap, F4 correct ids come from the payload, F5 default window size
+# --------------------------------------------------------------------------
+def test_presenter_retranslate_keeps_reveal_and_timer(qapp):
+    from pubquizzer.i18n import set_language
+    from pubquizzer.ui.presenter_window import PresenterWindow
+
+    window = PresenterWindow(_presenter_quiz())
+    window.show_question(0)
+    window.toggle_reveal()
+    window.start_timer()
+    for _ in range(10):
+        window._tick()
+    try:
+        set_language("de")
+        window.retranslate()
+    finally:
+        set_language("en")
+    # F1: reveal and countdown survive a language switch
+    assert window.revealed
+    assert any("✓" in label.text() for label in window.option_labels)
+    assert window.remaining == 50
+    assert window._ticker.isActive()
+    assert window.next_button.text() == "Weiter →"
+
+
+def test_presenter_option_letters_wrap_past_26(qapp):
+    from pubquizzer.core.models import Question, QuizTemplate, Round, RoundTheme
+    from pubquizzer.core.question_types import Option, SingleChoicePayload
+    from pubquizzer.ui.presenter_window import PresenterWindow, option_letter
+
+    assert option_letter(0) == "A"
+    assert option_letter(25) == "Z"
+    assert option_letter(26) == "a"
+    assert option_letter(52) == "53"
+
+    many = tuple(Option(id=f"o{i}", text=f"t{i}") for i in range(28))
+    payload = SingleChoicePayload(options=many, correct="o1")
+    quiz = QuizTemplate(
+        id="quiz-many",
+        title="T",
+        rounds=(Round(id="r", title="R", questions=(
+            Question(id="qm", type="single_choice", prompt="many", payload=payload),
+        )),),
+        theme=RoundTheme(),
+    )
+    window = PresenterWindow(quiz)
+    # F3: no punctuation overflow - A-Z, then a-z, then numbers from 53 on
+    assert window.option_labels[26].text().startswith("a. ")
+    assert window.option_labels[27].text().startswith("b. ")
+
+
+def test_presenter_reveal_uses_payload_correct_ids(qapp):
+    from pubquizzer.core.models import Question, QuizTemplate, Round, RoundTheme
+    from pubquizzer.core.question_types import Option, SingleChoicePayload
+    from pubquizzer.ui.presenter_window import PresenterWindow
+
+    options = (
+        Option(id="o1", text="a"),
+        Option(id="o2", text="b"),
+        Option(id="o3", text="c"),
+    )
+    payload = SingleChoicePayload(options=options, correct="o2")
+    quiz = QuizTemplate(
+        id="quiz-ids",
+        title="T",
+        rounds=(Round(id="r", title="R", questions=(
+            Question(id="q", type="single_choice", prompt="one", payload=payload),
+        )),),
+        theme=RoundTheme(),
+    )
+    window = PresenterWindow(quiz)
+    window.show_question(0)
+    window.toggle_reveal()
+    # F4: exactly the payload's correct option is marked
+    marked = [label.text() for label in window.option_labels if "✓" in label.text()]
+    assert marked == ["B. b  ✓"]
+
+
+def test_presenter_has_default_size_for_centering(qapp):
+    from pubquizzer.ui.presenter_window import PresenterWindow
+
+    window = PresenterWindow(_presenter_quiz())
+    # F5: a usable size exists before show()/layout, so go_to_second_screen()
+    # centres sensibly
+    assert window.width() >= 640
+    assert window.height() >= 480

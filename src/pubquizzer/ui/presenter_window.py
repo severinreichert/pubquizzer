@@ -7,10 +7,13 @@ fullscreen). All question/theme data comes from the Qt-free domain model; this
 module holds no quiz logic (7.1).
 
 Keys: Right/Space next, Left previous, R reveal/conceal, T start the timer,
-F or F11 fullscreen.
+F or F11 fullscreen. The shortcuts are window-wide by design: Space advances
+to the next question even while a control has keyboard focus (audit F2).
 """
 
 from __future__ import annotations
+
+import string
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
@@ -25,6 +28,18 @@ from PySide6.QtWidgets import (
 from ..core.models import Question, QuizTemplate, Round
 from ..core.text import format_clock
 from ..i18n import tr
+
+
+def option_letter(position: int) -> str:
+    """Label letter for option ``position``: A-Z, then a-z, then 1..99 (F3).
+
+    Pub quizzes can have more than 26 options (e.g. 'order the facts'), so the
+    naive ``chr(ord('A') + position)`` would overflow into punctuation.
+    """
+    letters = string.ascii_uppercase + string.ascii_lowercase
+    if position < len(letters):
+        return letters[position]
+    return str(position + 1)
 
 
 class PresenterWindow(QWidget):
@@ -95,6 +110,10 @@ class PresenterWindow(QWidget):
         controls.addWidget(self.fullscreen_button)
         layout.addLayout(controls)
 
+        # A sensible default size so go_to_second_screen() can centre the
+        # window before the layout has run (audit F5).
+        self.resize(1280, 720)
+
         self._ticker = QTimer(self)
         self._ticker.setInterval(1000)
         self._ticker.timeout.connect(self._tick)
@@ -124,9 +143,15 @@ class PresenterWindow(QWidget):
         if not self.items:
             return
         self.index = min(max(index, 0), len(self.items) - 1)
-        round_, question = self.items[self.index]
         self.revealed = False
         self._stop_timer()
+        self._render()
+
+    def _render(self) -> None:
+        """Draw the current question without touching reveal or timer state."""
+        if not self.items:
+            return
+        round_, question = self.items[self.index]
         theme = round_.theme.resolve(self.quiz.theme)
         self._accent_color = theme.accent or "#A8D5BA"
         self._apply_theme(theme)
@@ -157,12 +182,13 @@ class PresenterWindow(QWidget):
     # -- options and reveal (D9) ---------------------------------------------
     def _build_options(self, question: Question) -> None:
         for label in self.option_labels:
+            self.options_box.removeWidget(label)
             label.deleteLater()
         self.option_labels.clear()
         payload = question.payload
         options = getattr(payload, "options", ())
         for position, option in enumerate(options):
-            letter = chr(ord("A") + position)
+            letter = option_letter(position)
             label = QLabel(f"{letter}. {option.text or option.id}")
             label.setWordWrap(True)
             label.setProperty("option_id", option.id)
@@ -170,12 +196,14 @@ class PresenterWindow(QWidget):
             self.option_labels.append(label)
 
     def _correct_option_ids(self, question: Question) -> set[str]:
-        payload = question.payload
-        correct = getattr(payload, "correct", None)
-        if isinstance(correct, str):
-            return {correct}
-        if isinstance(correct, (tuple, list)):
-            return {str(item) for item in correct}
+        """Correct option ids, taken from the payload's own ``correct_ids()``.
+
+        The payload classes own this knowledge (audit F4); questions without
+        a ``correct_ids`` accessor simply have no marked options.
+        """
+        correct_ids = getattr(question.payload, "correct_ids", None)
+        if callable(correct_ids):
+            return {str(cid) for cid in correct_ids()}
         return set()
 
     def toggle_reveal(self) -> None:
@@ -284,4 +312,5 @@ class PresenterWindow(QWidget):
         self.timer_button.setText(tr("Start timer"))
         self.fullscreen_button.setText(tr("Fullscreen"))
         if self.items:
-            self.show_question(self.index)
+            # Re-render without resetting reveal or the running timer (F1).
+            self._render()

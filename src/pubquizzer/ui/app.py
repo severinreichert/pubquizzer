@@ -22,6 +22,7 @@ from ..core.library import SettingsStore
 from ..i18n import set_language, tr
 from .creator_page import CreatorPage
 from .library_page import LibraryPage
+from .scorer_page import ScorerPage
 from .settings_dialog import SettingsDialog
 
 
@@ -37,13 +38,19 @@ class MainWindow(QMainWindow):
 
         self.stack = QStackedWidget(self)
         self.setCentralWidget(self.stack)
-        self.library_page = LibraryPage(store, self.stack, on_edit=self.open_creator)
+        self.library_page = LibraryPage(
+            store, self.stack, on_edit=self.open_creator, on_start_run=self.open_scorer
+        )
         self.stack.addWidget(self.library_page)
         self.creator_page = CreatorPage(self.stack)
         self.creator_page.back_requested.connect(self._show_library)
         self.creator_page.state_changed.connect(self._update_title)
         self.stack.addWidget(self.creator_page)
         self.creator_page.autosave_enabled = self.settings.autosave
+        self.scorer_page = ScorerPage(self.stack)
+        self.scorer_page.back_requested.connect(self._show_library)
+        self.scorer_page.state_changed.connect(self._update_title)
+        self.stack.addWidget(self.scorer_page)
 
         self._build_menus()
         self.retranslate()
@@ -62,9 +69,22 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.creator_page)
         self._update_title()
 
+    def open_scorer(self, path: str | Path) -> None:
+        """Open a run file in the scorer page (step 4, Q4/Q5)."""
+        if not self.creator_page.confirm_leave():
+            return
+        try:
+            self.scorer_page.open_run(path)
+        except (OSError, PubquizzerError) as exc:
+            QMessageBox.warning(self, tr("Scorer"), str(exc))
+            return
+        self.stack.setCurrentWidget(self.scorer_page)
+        self._update_title()
+
     def _show_library(self) -> None:
         if not self.creator_page.confirm_leave():
             return
+        self.scorer_page.confirm_leave()  # flush the always-on autosave (Q7)
         self.creator_page.draft = None
         self.creator_page.path = None
         self.creator_page.dirty = False
@@ -77,6 +97,9 @@ class MainWindow(QMainWindow):
             name = self.creator_page.path.name if self.creator_page.path else tr("Creator")
             mark = " *" if self.creator_page.dirty else ""
             self.setWindowTitle(f"{name}{mark} - {APP_NAME}")
+        elif self.stack.currentWidget() is self.scorer_page:
+            name = self.scorer_page.path.name if self.scorer_page.path else tr("Scorer")
+            self.setWindowTitle(f"{name} - {APP_NAME}")
         else:
             self.setWindowTitle(APP_NAME)
 
@@ -85,6 +108,7 @@ class MainWindow(QMainWindow):
         if not self.creator_page.confirm_leave():
             event.ignore()
             return
+        self.scorer_page.confirm_leave()  # flush the run autosave before closing
         event.accept()
 
     def _build_menus(self) -> None:
@@ -125,6 +149,7 @@ class MainWindow(QMainWindow):
         self.about_action.setText(tr("About Pubquizzer"))
         self.library_page.retranslate()
         self.creator_page.retranslate()
+        self.scorer_page.retranslate()
         self._update_title()
 
 

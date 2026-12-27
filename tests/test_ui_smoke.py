@@ -269,3 +269,129 @@ def test_open_creator_protects_dirty_draft(qapp, store, tmp_path, example_copy, 
     assert window.creator_page.path == other
     # "Save" wrote the dirty draft to disk before switching.
     assert load_draft(example_copy)["title"] == "Unsaved title"
+
+
+# --------------------------------------------------------------------------
+# step 4: scorer page (Q4-Q7)
+# --------------------------------------------------------------------------
+def _two_round_template():
+    from helpers import choice_question
+
+    from pubquizzer.core.models import QuizTemplate, Round
+
+    return QuizTemplate(
+        id="quiz-scorer",
+        title="Scorer quiz",
+        rounds=(
+            Round(id="r1", title="Runde 1", questions=(choice_question("q1", points=2.0),)),
+            Round(id="r2", title="Runde 2", questions=(choice_question("q2", points=1.0),)),
+        ),
+    )
+
+
+def _start_test_run(tmp_path):
+    from pubquizzer.core.library import start_run
+    from pubquizzer.core.quiz_io import save_quiz
+
+    template_path = save_quiz(_two_round_template(), tmp_path / "scorer-quiz.pubquiz.json")
+    return start_run(tmp_path, template_path, ["Alpha", "Beta"])
+
+
+def test_scorer_page_shows_round_table_and_leaderboard(qapp, store, tmp_path):
+    from pubquizzer.core.quiz_io import load_run
+    from pubquizzer.ui.scorer_page import ScorerPage
+
+    run_path = _start_test_run(tmp_path)
+    page = ScorerPage()
+    page.open_run(run_path)
+
+    # one row per question of the selected round, one column per team (Q4)
+    assert page.table.rowCount() == 1
+    assert page.table.columnCount() == 2 + 2
+    assert page.rounds_list.count() == 2
+    assert page.leaderboard.count() == 2
+
+    # entering a score updates the run and the leaderboard live (Q7)
+    spin = page.table.cellWidget(0, 2)
+    spin.setValue(1.5)
+    page.flush()  # autosave is debounced; flush to inspect the file
+    run = load_run(run_path)
+    scores = run.records["q1"].scores
+    assert scores[run.teams[0].id] == 1.5
+    assert scores.get(run.teams[1].id, 0.0) == 0.0
+    assert page.leaderboard.item(0).text().startswith("1. ")
+
+    # switching the round shows that round's questions
+    page.rounds_list.setCurrentRow(1)
+    assert page.table.item(0, 0).text() == "Welche Antwort ist richtig?"
+    page.flush()
+
+
+def test_scorer_suggest_max_and_end_reopen(qapp, store, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from pubquizzer.core.quiz_io import load_run
+    from pubquizzer.ui.scorer_page import ScorerPage
+
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes),
+    )
+    run_path = _start_test_run(tmp_path)
+    page = ScorerPage()
+    page.open_run(run_path)
+
+    # Q6: suggestion pre-fills empty cells with the question's max points
+    page._fill_round()
+    spin = page.table.cellWidget(0, 2)
+    assert spin.value() == 2.0
+    page.flush()
+    run = load_run(run_path)
+    assert run.records["q1"].scores[run.teams[0].id] == 2.0
+
+    # Q7: "End quiz" makes the run read-only, "Reopen" restores editing
+    page._end_quiz()
+    run = load_run(run_path)
+    assert run.finished_at is not None
+    assert not page.table.cellWidget(0, 2).isEnabled()
+    assert page.reopen_button.isVisible()
+    page._reopen_quiz()
+    assert page.table.cellWidget(0, 2).isEnabled()
+    assert load_run(run_path).finished_at is None
+
+
+def test_main_window_opens_scorer(qapp, store, tmp_path):
+    from pubquizzer.ui.scorer_page import ScorerPage
+
+    run_path = _start_test_run(tmp_path)
+    store.save(Settings(library_folder=tmp_path))
+    window = MainWindow(store)
+    window.open_scorer(run_path)
+    assert isinstance(window.stack.currentWidget(), ScorerPage)
+    assert window.scorer_page.run is not None
+    assert "scorer-quiz" in window.windowTitle()
+
+
+def test_picker_start_button_only_for_templates(qapp, store, tmp_path):
+    from pubquizzer.ui.library_page import LibraryPage
+
+    run_path = _start_test_run(tmp_path)
+    store.save(Settings(library_folder=tmp_path))
+    page = LibraryPage(store)
+
+    quiz_item = page.tree.topLevelItem(0).child(0)
+    page.tree.setCurrentItem(quiz_item)
+    assert page.buttons["start"].isEnabled()
+
+    run_item = page.tree.topLevelItem(1).child(0)
+    page.tree.setCurrentItem(run_item)
+    assert not page.buttons["start"].isEnabled()
+    assert run_path.name == "scorer-quiz.pubquizrun.json"
+
+
+def test_team_names_dialog_parses_lines(qapp, store):
+    from pubquizzer.ui.team_dialog import TeamNamesDialog
+
+    dialog = TeamNamesDialog("Mein Quiz")
+    dialog.names_edit.setPlainText("Alpha\n  \nBeta\n")
+    assert dialog.team_names() == ["Alpha", "Beta"]

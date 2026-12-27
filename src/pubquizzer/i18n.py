@@ -132,6 +132,30 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "Invalid JSON - the last valid version is kept.":
             "Ungültiges JSON - die letzte gültige Version bleibt.",
         "JSON must be an object.": "JSON muss ein Objekt sein.",
+        # scorer page (step 4)
+        "Start quiz…": "Quiz starten…",
+        "Teams of “{title}”, one name per line:":
+            "Teams von “{title}”, ein Name pro Zeile:",
+        "One team name per line": "Ein Teamname pro Zeile",
+        "Scorer": "Scorer",
+        "Scorer…": "Scorer…",
+        "Suggest max points": "Maximalpunkte vorschlagen",
+        "Pre-fill empty scores of the round with the questions' max points (Q6)":
+            "Leere Punktezellen der Runde mit den Maximalpunkten der Fragen füllen (Q6)",
+        "Clear round scores": "Rundenpunkte löschen",
+        "Delete all scores of this round?": "Alle Punkte dieser Runde löschen?",
+        "End quiz": "Quiz beenden",
+        "End this quiz? The run becomes read-only.":
+            "Dieses Quiz beenden? Das laufende Quiz wird schreibgeschützt.",
+        "Reopen quiz": "Quiz wieder öffnen",
+        " (finished)": " (beendet)",
+        "Round {n}: {title} ({count} questions)":
+            "Runde {n}: {title} ({count} Fragen)",
+        "Question": "Frage",
+        "Finished: {time}": "Beendet: {time}",
+        "Autosave is always on.": "Autospeichern ist immer aktiv.",
+        "Leaderboard": "Rangliste",
+        "{rank}. {team} - {points} pts": "{rank}. {team} - {points} Pkt.",
     },
 }
 

@@ -3,7 +3,7 @@
 Desktop application to **create, present and score pub quizzes** - open source, runs on
 Windows and Linux.
 
-> Status: **Step 3 of 7 implemented** (domain core, library view, creator view).
+> Status: **Step 4 of 7 implemented** (domain core, library view, creator view, scorer view).
 
 ## What it will do
 
@@ -90,7 +90,7 @@ entry.
 - [x] **Step 1** - repository boilerplate, domain model, JSON schema, unit tests
 - [x] **Step 2** - library view (open/save/delete/import/export, user chosen folder)
 - [x] **Step 3** - creator view (quizzes, rounds, questions)
-- [ ] **Step 4** - scorer view (teams, host-entered scores with automatic suggestions,
+- [x] **Step 4** - scorer view (teams, host-entered scores with automatic suggestions,
       autosave, results)
 - [ ] **Step 5** - presenter window (question display, answer reveal, dual monitor,
       per-round timer with time-up signal)
@@ -134,6 +134,7 @@ clarifications" section; both lists are kept in sync.
 | Q5 | Runs start via a "Start quiz…" action on a template in the picker; a small dialog collects team names, then the `*.pubquizrun.json` is created |
 | Q6 | Automatic score suggestion pre-fills the question's maximum points (weight); the host edits as needed |
 | Q7 | Run autosave is always on (debounced); "End quiz" sets `finished_at` and makes the run read-only (reopenable); host may correct/delete past entries with live leaderboard recalculation |
+| D23 | Scorer shows a bigger overview per round: round list on the left, a questions x teams table (every score editable in place) and a live leaderboard for the selected round |
 
 ## Licence
 

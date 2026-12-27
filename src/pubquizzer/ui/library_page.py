@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from ..core.errors import PubquizzerError
 from ..core.library import (
+    KIND_QUIZ,
     LibraryEntry,
     LibraryScan,
     create_quiz,
@@ -32,15 +33,18 @@ from ..core.library import (
     export_file,
     import_file,
     scan_library,
+    start_run,
 )
 from ..i18n import tr
 from .detail_dialog import DetailDialog
 from .settings_dialog import SettingsDialog
+from .team_dialog import TeamNamesDialog
 
 #: toolbar buttons: (action key, English label used as translation key)
 _TOOLBAR: tuple[tuple[str, str], ...] = (
     ("folder", "Library folder…"),
     ("new", "New quiz"),
+    ("start", "Start quiz…"),
     ("import", "Import…"),
     ("export", "Export…"),
     ("delete", "Delete"),
@@ -51,14 +55,18 @@ _TOOLBAR: tuple[tuple[str, str], ...] = (
 class LibraryPage(QWidget):
     """Lists templates and running quizzes in separate sections."""
 
-    def __init__(self, store, parent: QWidget | None = None, on_edit=None) -> None:
+    def __init__(
+        self, store, parent: QWidget | None = None, on_edit=None, on_start_run=None
+    ) -> None:
         """``store`` is a :class:`core.library.SettingsStore` (or anything with
         ``load()``/``save()``), which keeps this page testable. ``on_edit`` is a
-        callable ``path -> None`` that opens the creator (step 3, D18)."""
+        callable ``path -> None`` that opens the creator (step 3, D18);
+        ``on_start_run`` opens the scorer page with the new run (step 4, Q5)."""
         super().__init__(parent)
         self.store = store
         self.settings = store.load()
         self.on_edit = on_edit
+        self.on_start_run = on_start_run
         self.scan = LibraryScan(folder=None)
         self.buttons: dict[str, QPushButton] = {}
 
@@ -77,6 +85,7 @@ class LibraryPage(QWidget):
         self.tree.setSelectionMode(QAbstractItemView.SingleSelection)
         self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.tree.itemDoubleClicked.connect(lambda _item, _col: self._open_selected())
+        self.tree.itemSelectionChanged.connect(self._update_buttons)
         layout.addWidget(self.tree, 1)
 
         self.status = QLabel("")
@@ -131,9 +140,13 @@ class LibraryPage(QWidget):
         has_folder = self.settings.library_folder is not None
         self.buttons["new"].setEnabled(has_folder)
         self.buttons["import"].setEnabled(has_folder)
-        has_entry = self._selected_entry() is not None
-        self.buttons["export"].setEnabled(has_entry)
-        self.buttons["delete"].setEnabled(has_entry)
+        entry = self._selected_entry()
+        self.buttons["export"].setEnabled(entry is not None)
+        self.buttons["delete"].setEnabled(entry is not None)
+        # Q5: runs start from a readable template, not from a run file
+        self.buttons["start"].setEnabled(
+            has_folder and entry is not None and entry.kind == KIND_QUIZ and entry.readable
+        )
 
     # -- selection --------------------------------------------------------
     def _selected_entry(self) -> LibraryEntry | None:
@@ -163,6 +176,25 @@ class LibraryPage(QWidget):
             self.on_edit(path)
         else:
             QMessageBox.information(self, tr("New quiz"), str(path))
+
+    def _action_start(self) -> None:
+        """Q5: collect team names, create the run file, open the scorer."""
+        entry = self._selected_entry()
+        if entry is None or self.settings.library_folder is None:
+            return
+        dialog = TeamNamesDialog(entry.title, self)
+        if dialog.exec() != TeamNamesDialog.DialogCode.Accepted:
+            return
+        try:
+            run_path = start_run(self.settings.library_folder, entry.path, dialog.team_names())
+        except (OSError, PubquizzerError) as exc:
+            QMessageBox.warning(self, tr("Start quiz…"), str(exc))
+            return
+        self.refresh()
+        if self.on_start_run is not None:
+            self.on_start_run(run_path)
+        else:
+            QMessageBox.information(self, tr("Start quiz…"), str(run_path))
 
     def _action_import(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(
@@ -217,7 +249,9 @@ class LibraryPage(QWidget):
     def _open_selected(self) -> None:
         entry = self._selected_entry()
         if entry is not None:
-            DetailDialog(entry, self, on_edit=self.on_edit).exec()
+            DetailDialog(
+                entry, self, on_edit=self.on_edit, on_open_run=self.on_start_run
+            ).exec()
 
     # -- translation ------------------------------------------------------
     def retranslate(self) -> None:

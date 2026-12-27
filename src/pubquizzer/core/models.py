@@ -535,6 +535,21 @@ class QuizRun:
             record.notes = notes
         self.touch()
 
+    def fill_max_suggestions(self, question_id: str, *, only_empty: bool = True) -> int:
+        """Automatic suggestion (Q6): pre-fill scores with the question's max
+        points. Returns how many team scores were filled; ``only_empty`` keeps
+        scores the host already entered (Q7 corrections stay untouched).
+        """
+        question = self.quiz.question(question_id)
+        record = self.record(question_id)
+        filled = 0
+        for team_id in self.team_ids:
+            if only_empty and team_id in record.scores:
+                continue
+            self.set_score(question_id, team_id, question.max_points)
+            filled += 1
+        return filled
+
     def clear_scores(self, question_id: str | None = None) -> None:
         """Reset all scores or the scores of a single question."""
         if question_id is None:

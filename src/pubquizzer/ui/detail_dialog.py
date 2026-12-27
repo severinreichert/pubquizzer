@@ -36,10 +36,12 @@ class DetailDialog(QDialog):
         entry: LibraryEntry,
         parent: QWidget | None = None,
         on_edit=None,
+        on_open_run=None,
     ) -> None:
         super().__init__(parent)
         self.entry = entry
         self.on_edit = on_edit
+        self.on_open_run = on_open_run
         self.setWindowTitle(
             tr("Run details") if entry.kind == KIND_RUN else tr("Quiz details")
         )
@@ -55,6 +57,13 @@ class DetailDialog(QDialog):
         )
         self.edit_button.clicked.connect(self._edit)
         buttons.addWidget(self.edit_button)
+        # step 4: reopen a run (also a finished one) in the scorer
+        self.scorer_button = QPushButton(tr("Scorer…"))
+        self.scorer_button.setEnabled(
+            on_open_run is not None and entry.kind == KIND_RUN and entry.readable
+        )
+        self.scorer_button.clicked.connect(self._open_run)
+        buttons.addWidget(self.scorer_button)
         buttons.addStretch(1)
         close_button = QPushButton(tr("Close"))
         close_button.clicked.connect(self.accept)
@@ -66,6 +75,11 @@ class DetailDialog(QDialog):
         if self.on_edit is not None and self.entry.readable:
             self.accept()
             self.on_edit(self.entry.path)
+
+    def _open_run(self) -> None:
+        if self.on_open_run is not None and self.entry.readable:
+            self.accept()
+            self.on_open_run(self.entry.path)
 
     def _fill(self) -> None:
         entry = self.entry

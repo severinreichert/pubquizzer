@@ -205,6 +205,20 @@ def test_clear_scores():
     assert run.records == {}
 
 
+def test_fill_max_suggestions_fills_only_empty_cells():
+    question = choice_question(qid="q1", points=2.0, weight=1.5)
+    template = quiz(question, choice_question(qid="q2", points=1.0))
+    run = QuizRun.from_template(template, list(teams(3)))
+    run.record_scores("q1", {"t1": 0.5})  # a host correction stays untouched
+    filled = run.fill_max_suggestions("q1")
+    assert filled == 2
+    scores = run.records["q1"].scores
+    assert scores == {"t1": 0.5, "t2": 3.0, "t3": 3.0}
+    # only_empty=False overwrites everything, including host entries
+    assert run.fill_max_suggestions("q1", only_empty=False) == 3
+    assert run.records["q1"].scores == {"t1": 3.0, "t2": 3.0, "t3": 3.0}
+
+
 def test_leaderboard_shares_ranks_on_ties():
     template = quiz(choice_question(qid="q1"), choice_question(qid="q2"))
     run = QuizRun.from_template(template, list(teams(3)))

@@ -22,6 +22,7 @@ from ..core.library import SettingsStore
 from ..i18n import set_language, tr
 from .creator_page import CreatorPage
 from .library_page import LibraryPage
+from .presenter_window import PresenterWindow
 from .scorer_page import ScorerPage
 from .settings_dialog import SettingsDialog
 
@@ -50,7 +51,9 @@ class MainWindow(QMainWindow):
         self.scorer_page = ScorerPage(self.stack)
         self.scorer_page.back_requested.connect(self._show_library)
         self.scorer_page.state_changed.connect(self._update_title)
+        self.scorer_page.present_requested.connect(self.open_presenter)
         self.stack.addWidget(self.scorer_page)
+        self.presenter: PresenterWindow | None = None
 
         self._build_menus()
         self.retranslate()
@@ -80,6 +83,18 @@ class MainWindow(QMainWindow):
             return
         self.stack.setCurrentWidget(self.scorer_page)
         self._update_title()
+
+    def open_presenter(self, quiz) -> None:
+        """Show the separate top-level presenter window (step 5, 3.4).
+
+        With a second monitor attached the window moves there (dual-monitor
+        capable, D9); F11/F toggles fullscreen inside the window.
+        """
+        if self.presenter is not None:
+            self.presenter.close()
+        self.presenter = PresenterWindow(quiz, self)
+        self.presenter.show()
+        self.presenter.go_to_second_screen()
 
     def _show_library(self) -> None:
         if not self.creator_page.confirm_leave():
@@ -150,6 +165,8 @@ class MainWindow(QMainWindow):
         self.library_page.retranslate()
         self.creator_page.retranslate()
         self.scorer_page.retranslate()
+        if self.presenter is not None:
+            self.presenter.retranslate()
         self._update_title()
 
 

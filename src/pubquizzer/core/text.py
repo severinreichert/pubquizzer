@@ -71,6 +71,12 @@ def normalize(
     return " ".join(value.split())
 
 
+def format_clock(total_seconds: int) -> str:
+    """Format a non-negative second count as ``m:ss`` (presenter timer, D10)."""
+    seconds = max(int(total_seconds), 0)
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
 def similarity(left: str, right: str) -> float:
     """Similarity of two strings as a value within ``0.0`` and ``1.0``."""
     if not left and not right:

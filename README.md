@@ -3,7 +3,7 @@
 Desktop application to **create, present and score pub quizzes** - open source, runs on
 Windows and Linux.
 
-> Status: **Step 4 of 7 implemented** (domain core, library view, creator view, scorer view).
+> Status: **Step 5 of 7 implemented** (domain core, library view, creator view, scorer view, presenter window).
 
 ## What it does
 
@@ -13,7 +13,7 @@ Windows and Linux.
 | Picker: browse quizzes and running quizzes, import/export/delete | done |
 | Creator: edit quizzes, rounds, questions and themes with strict validation | done |
 | Scorer: teams, host-entered scores with suggestions, autosave, live leaderboard | done |
-| Presenter: separate dual-monitor window (question, options, timer, answer reveal) | planned |
+| Presenter: separate dual-monitor window (question, options, timer, answer reveal) | done |
 | Question types: single choice, multiple choice, free text, estimation | done |
 | Rounds with theme, fixed question order, optional per-round timer | done |
 | English and German interface | done |
@@ -99,7 +99,7 @@ entry.
 - [x] **Step 3** - creator view (quizzes, rounds, questions)
 - [x] **Step 4** - scorer view (teams, host-entered scores with automatic suggestions,
       autosave, results)
-- [ ] **Step 5** - presenter window (question display, answer reveal, dual monitor,
+- [x] **Step 5** - presenter window (question display, answer reveal, dual monitor,
       per-round timer with time-up signal)
 - [ ] **Step 6** - design pass: pastel themes, presentation styles, icons
 - [ ] **Step 7** - packaging (Windows/Linux binaries) and v2 backlog (more question types,

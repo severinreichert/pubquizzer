@@ -157,6 +157,19 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "Autosave failed: {error}": "Autospeichern fehlgeschlagen: {error}",
         "Leaderboard": "Rangliste",
         "{rank}. {team} - {points} pts": "{rank}. {team} - {points} Pkt.",
+        # presenter window (step 5)
+        "Presenter": "Präsentation",
+        "Presenter…": "Präsentation…",
+        "← Previous": "← Zurück",
+        "Next →": "Weiter →",
+        "Reveal": "Aufdecken",
+        "Conceal": "Verdecken",
+        "Start timer": "Timer starten",
+        "Fullscreen": "Vollbild",
+        "Time's up!": "Zeit abgelaufen!",
+        "Question {n} of {total}": "Frage {n} von {total}",
+        "Round {n}: {title}": "Runde {n}: {title}",
+        "Accepted answers:": "Akzeptierte Antworten:",
     },
 }
 

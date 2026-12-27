@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pubquizzer.core.text import fold_accents, normalize, similarity
+from pubquizzer.core.text import fold_accents, format_clock, normalize, similarity
 
 
 def test_normalize_trims_lowercases_and_collapses_whitespace():
@@ -27,6 +27,14 @@ def test_fold_accents_transliterates_umlauts_and_folds_other_accents():
 def test_normalize_folds_accents_by_default():
     assert normalize("Müller", fold=True) == "mueller"
     assert normalize("Müller", fold=False) == "müller"
+
+
+def test_format_clock_pads_minutes_and_seconds():
+    assert format_clock(0) == "0:00"
+    assert format_clock(5) == "0:05"
+    assert format_clock(65) == "1:05"
+    assert format_clock(90) == "1:30"
+    assert format_clock(-5) == "0:00"  # never negative (D10)
 
 
 def test_similarity_bounds():

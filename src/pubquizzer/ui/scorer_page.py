@@ -43,6 +43,8 @@ class ScorerPage(QWidget):
 
     back_requested = Signal()
     state_changed = Signal()
+    #: carries the run's quiz template to the presenter window (step 5)
+    present_requested = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -107,6 +109,9 @@ class ScorerPage(QWidget):
         self.clear_button = QPushButton(tr("Clear round scores"))
         self.clear_button.clicked.connect(self._clear_round)
         toolbar.addWidget(self.clear_button)
+        self.present_button = QPushButton(tr("Presenter…"))
+        self.present_button.clicked.connect(self._present)
+        toolbar.addWidget(self.present_button)
         self.end_button = QPushButton(tr("End quiz"))
         self.end_button.clicked.connect(self._end_quiz)
         toolbar.addWidget(self.end_button)
@@ -263,6 +268,11 @@ class ScorerPage(QWidget):
             QMessageBox.warning(self, tr("Scorer"), str(exc))
         self._changed()
 
+    def _present(self) -> None:
+        """Open the presenter window with the run's snapshot (step 5, D9)."""
+        if self.run is not None:
+            self.present_requested.emit(self.run.quiz)
+
     def _fill_round(self) -> None:
         """Q6: pre-fill empty cells of the current round with max points."""
         run = self.run
@@ -322,6 +332,7 @@ class ScorerPage(QWidget):
         self.back_button.setText(tr("← Library"))
         self.fill_button.setText(tr("Suggest max points"))
         self.clear_button.setText(tr("Clear round scores"))
+        self.present_button.setText(tr("Presenter…"))
         self.end_button.setText(tr("End quiz"))
         self.reopen_button.setText(tr("Reopen quiz"))
         self.leaderboard_label.setText(tr("Leaderboard"))

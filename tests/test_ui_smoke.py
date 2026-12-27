@@ -439,3 +439,101 @@ def test_team_names_dialog_parses_lines(qapp, store):
     dialog = TeamNamesDialog("Mein Quiz")
     dialog.names_edit.setPlainText("Alpha\n  \nBeta\n")
     assert dialog.team_names() == ["Alpha", "Beta"]
+
+
+# --------------------------------------------------------------------------
+# step 5: presenter window (D9, D10, 3.4)
+# --------------------------------------------------------------------------
+def _presenter_quiz():
+    from helpers import choice_question, free_text_question
+
+    from pubquizzer.core.models import QuizTemplate, Round, RoundTheme
+
+    return QuizTemplate(
+        id="quiz-present",
+        title="Present quiz",
+        rounds=(
+            Round(
+                id="r1",
+                title="Fast round",
+                duration_seconds=60,
+                questions=(choice_question("q1"), free_text_question("q2")),
+            ),
+            Round(id="r2", title="Slow round", questions=(choice_question("q3"),)),
+        ),
+        theme=RoundTheme(background="#101010", foreground="#EFEFEF", accent="#A8D5BA"),
+    )
+
+
+def test_presenter_navigates_and_reveals(qapp):
+    from pubquizzer.ui.presenter_window import PresenterWindow
+
+    window = PresenterWindow(_presenter_quiz())
+    assert len(window.items) == 3
+    assert window.prompt.text() == "Welche Antwort ist richtig?"
+
+    # navigation is clamped and resets the reveal
+    window.previous()
+    assert window.index == 0
+    assert not window.prev_button.isEnabled()
+    window.next()
+    window.next()
+    assert window.index == 2
+    assert not window.next_button.isEnabled()
+
+    # reveal marks the correct option and shows accepted answers for free text
+    window.show_question(0)
+    window.toggle_reveal()
+    assert window.revealed
+    assert any("✓" in label.text() for label in window.option_labels)
+    assert window.reveal_button.text() == "Conceal"
+    # free text reveals its accepted answers (D9)
+    window.show_question(1)
+    window.toggle_reveal()
+    assert "Accepted answers:" in window.answer_label.text()
+    assert "Paris" in window.answer_label.text()
+
+
+def test_presenter_timer_emits_time_up(qapp):
+    from pubquizzer.ui.presenter_window import PresenterWindow
+
+    window = PresenterWindow(_presenter_quiz())
+    emissions = []
+    window.time_up.connect(lambda: emissions.append(True))
+
+    window.start_timer()  # round 1 has duration_seconds=60 (D10)
+    assert window.remaining == 60
+    for _ in range(60):
+        window._tick()
+    assert emissions == [True]
+    assert window.status.text() == "Time's up!"
+    assert not window._ticker.isActive()
+
+    # round 2 has no timer: the button is hidden and start_timer is a no-op
+    window.show_question(2)
+    assert not window.timer_button.isVisible()
+    window.start_timer()
+    assert window.remaining == 0
+
+
+def test_presenter_applies_round_theme_and_dual_monitor_guard(qapp):
+    from PySide6.QtGui import QGuiApplication
+
+    from pubquizzer.ui.presenter_window import PresenterWindow
+
+    window = PresenterWindow(_presenter_quiz())
+    assert "#101010" in window.styleSheet()  # quiz-level theme inherited
+    # a second screen is used when there is one, never crashes without it
+    expected = len(QGuiApplication.screens()) >= 2
+    assert window.go_to_second_screen() is expected
+
+
+def test_main_window_opens_presenter(qapp, store, tmp_path):
+    run_path = _start_test_run(tmp_path)
+    store.save(Settings(library_folder=tmp_path))
+    window = MainWindow(store)
+    window.open_scorer(run_path)
+    window.scorer_page._present()
+    assert window.presenter is not None
+    assert window.presenter.quiz.title == "Scorer quiz"
+    window.presenter.close()

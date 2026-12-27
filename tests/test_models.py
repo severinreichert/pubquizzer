@@ -178,6 +178,15 @@ def test_negative_scores_are_rejected():
         AnswerRecord(question_id="q1", scores={"t1": -1.0})
 
 
+@pytest.mark.parametrize("points", [-1.0, "viel", True])
+def test_record_scores_rejects_invalid_points(points):
+    """record_scores validates like set_score (audit fix, step 4)."""
+    run = QuizRun.from_template(quiz(choice_question()), list(teams(1)))
+    with pytest.raises(ValidationError):
+        run.record_scores("q1", {"t1": points})
+    assert run.records == {}
+
+
 def test_scores_and_totals_are_rounded():
     template = quiz(
         choice_question(qid="q1", points=1.0),

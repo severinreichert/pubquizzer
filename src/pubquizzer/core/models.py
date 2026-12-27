@@ -524,6 +524,8 @@ class QuizRun:
         for team_id, points in scores.items():
             if team_id not in self.team_ids:
                 raise ValidationError(f"unknown team id '{team_id}'")
+            if isinstance(points, bool) or not isinstance(points, (int, float)) or points < 0:
+                raise ValidationError("points must be a number >= 0")
             if points > question.max_points and not allow_bonus:
                 raise ValidationError(
                     f"{points} points exceed the maximum of {question.max_points} "

@@ -116,24 +116,35 @@ class ScorerPage(QWidget):
 
     # -- opening / saving ---------------------------------------------------
     def open_run(self, path: str | Path) -> None:
-        """Load a ``*.pubquizrun.json`` into the page (raises on bad files)."""
+        """Load a ``*.pubquizrun.json`` into the page (raises on bad files).
+
+        The load happens *before* the state is re-pointed: if the file is bad,
+        the page keeps its previous run and path, so the always-on autosave
+        can never write a stale run over the failed file.
+        """
         self._autosave_timer.stop()
+        run = load_run(path)
         self.path = Path(path)
-        self.run = load_run(self.path)
+        self.run = run
         self._current_round = 0
         self._rebuild()
 
-    def save(self, silent: bool = False) -> None:
-        """Write the run to its file; ``silent`` swallows errors (autosave)."""
+    def save(self, silent: bool = False) -> bool:
+        """Write the run to its file; ``silent`` reports failures in the status
+        bar instead of a dialog (autosave). Returns whether the file was written.
+        """
         if self.run is None or self.path is None:
-            return
+            return False
         try:
             save_run(self.run, self.path)
         except (OSError, PubquizzerError) as exc:
             if not silent:
                 QMessageBox.warning(self, tr("Scorer"), str(exc))
-                return
+            else:
+                self.status.setText(tr("Autosave failed: {error}").format(error=exc))
+            return False
         self.state_changed.emit()
+        return True
 
     def flush(self) -> None:
         """Stop the debounce and save immediately (leaving the page)."""
@@ -295,16 +306,16 @@ class ScorerPage(QWidget):
         if answer != QMessageBox.StandardButton.Yes:
             return
         run.finish()
-        self.save()
-        self._rebuild()
+        if self.save():
+            self._rebuild()
 
     def _reopen_quiz(self) -> None:
         run = self.run
         if run is None:
             return
         run.reopen()
-        self.save()
-        self._rebuild()
+        if self.save():
+            self._rebuild()
 
     # -- translation ----------------------------------------------------------
     def retranslate(self) -> None:

@@ -389,6 +389,50 @@ def test_picker_start_button_only_for_templates(qapp, store, tmp_path):
     assert run_path.name == "scorer-quiz.pubquizrun.json"
 
 
+def test_scorer_failed_open_keeps_previous_run(qapp, store, tmp_path):
+    """A bad run file must not re-point the page (audit fix, step 4).
+
+    Otherwise the always-on autosave would flush the previously opened run
+    over the bad file and silently destroy it.
+    """
+    from pubquizzer.core.errors import PubquizzerError
+    from pubquizzer.ui.scorer_page import ScorerPage
+
+    run_path = _start_test_run(tmp_path)
+    bad_path = tmp_path / "broken.pubquizrun.json"
+    bad_content = "{ not valid json"
+    bad_path.write_text(bad_content, encoding="utf-8")
+
+    page = ScorerPage()
+    page.open_run(run_path)
+    with pytest.raises(PubquizzerError):
+        page.open_run(bad_path)
+
+    # the page still points at the good file; flushing must not touch the bad one
+    assert page.path == Path(run_path)
+    page.flush()
+    assert bad_path.read_text(encoding="utf-8") == bad_content
+
+
+def test_creator_failed_open_keeps_previous_draft(qapp, store, tmp_path, example_copy):
+    """Opening a bad quiz file leaves the previous draft and path untouched."""
+    from pubquizzer.core.errors import PubquizzerError
+    from pubquizzer.ui.creator_page import CreatorPage
+
+    bad_path = tmp_path / "broken.pubquiz.json"
+    bad_content = "{ not valid json"
+    bad_path.write_text(bad_content, encoding="utf-8")
+
+    page = CreatorPage()
+    page.open_quiz(example_copy)
+    with pytest.raises(PubquizzerError):
+        page.open_quiz(bad_path)
+
+    assert page.path == Path(example_copy)
+    page.save(silent=True)  # autosave target is still the good file
+    assert bad_path.read_text(encoding="utf-8") == bad_content
+
+
 def test_team_names_dialog_parses_lines(qapp, store):
     from pubquizzer.ui.team_dialog import TeamNamesDialog
 

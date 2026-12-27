@@ -154,6 +154,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "Question": "Frage",
         "Finished: {time}": "Beendet: {time}",
         "Autosave is always on.": "Autospeichern ist immer aktiv.",
+        "Autosave failed: {error}": "Autospeichern fehlgeschlagen: {error}",
         "Leaderboard": "Rangliste",
         "{rank}. {team} - {points} pts": "{rank}. {team} - {points} Pkt.",
     },

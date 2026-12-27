@@ -291,9 +291,14 @@ class CreatorPage(QWidget):
     # opening / loading
     # ------------------------------------------------------------------
     def open_quiz(self, path: str | Path) -> None:
-        """Load ``path`` into the editor; raises PubquizzerError/OSError."""
+        """Load ``path`` into the editor; raises PubquizzerError/OSError.
+
+        The load happens *before* the state is re-pointed, so a bad file
+        leaves the previous draft (and its autosave target) untouched.
+        """
+        draft = load_draft(path)
         self.path = Path(path)
-        self.draft = load_draft(self.path)
+        self.draft = draft
         self.dirty = False
         self._autosave_timer.stop()
         self._rebuild_tree()

@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .errors import PubquizzerError
-from .models import QuizRun, QuizTemplate, new_id
+from .models import QuizRun, QuizTemplate, Team, new_id
 from .quiz_io import (
     QUIZ_FILE_EXTENSION,
     RUN_FILE_EXTENSION,
@@ -34,6 +34,7 @@ from .quiz_io import (
     load_quiz,
     load_run,
     save_quiz,
+    save_run,
 )
 
 #: kind values used by :class:`LibraryEntry`
@@ -344,6 +345,38 @@ def export_file(path: str | Path, target_folder: str | Path) -> TransferResult:
 def delete_file(path: str | Path) -> None:
     """Delete a library file. Media folders are shared and never touched."""
     Path(path).unlink(missing_ok=True)
+
+
+#: pastel default colours cycled across teams (design pass is step 6)
+TEAM_COLORS = ("#A8D5BA", "#F6C6C1", "#BFD7EA", "#FCE8B2", "#D7C7E8", "#C9E4CA")
+
+
+def start_run(
+    folder: str | Path, template_path: str | Path, team_names: list[str] | tuple[str, ...]
+) -> Path:
+    """Create a ``*.pubquizrun.json`` from a template with the given teams (Q5).
+
+    The template is snapshotted, so later template edits do not affect the run
+    (3.3). Returns the path of the new run file; the run starts immediately.
+    """
+    folder = Path(folder)
+    template_path = Path(template_path)
+    template = load_quiz(template_path)
+    names = [name.strip() for name in team_names]
+    if not any(names):
+        raise PubquizzerError("a run needs at least one team with a name")
+    lowered = [name.casefold() for name in names if name]
+    if len(set(lowered)) != len(lowered):
+        raise PubquizzerError("team names must be unique")
+    folder.mkdir(parents=True, exist_ok=True)
+    teams = tuple(
+        Team(id=new_id("team"), name=name, color=TEAM_COLORS[index % len(TEAM_COLORS)])
+        for index, name in enumerate(names)
+        if name
+    )
+    run = QuizRun.from_template(template, teams, started=True)
+    name = unique_path(folder, f"{slugify(template.title)}{RUN_FILE_EXTENSION}").name
+    return save_run(run, folder / name)
 
 
 def create_quiz(folder: str | Path, title: str = "Neues Quiz") -> Path:

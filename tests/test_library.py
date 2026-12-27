@@ -22,6 +22,7 @@ from pubquizzer.core.library import (
     import_file,
     scan_library,
     slugify,
+    start_run,
     unique_path,
 )
 from pubquizzer.core.models import QuizRun, Team
@@ -241,3 +242,51 @@ def test_create_quiz_in_library(tmp_path):
 def test_create_quiz_slug_filename(tmp_path):
     path = create_quiz(tmp_path, "Rock & Pop!")
     assert path.name == "rock-pop.pubquiz.json"
+
+
+# --------------------------------------------------------------------------
+# starting runs (step 4, Q5)
+# --------------------------------------------------------------------------
+def test_start_run_snapshots_template_with_teams(tmp_path):
+    template_path = create_quiz(tmp_path / "library", "Kneipenquiz")
+    run_path = start_run(tmp_path / "library", template_path, ["Foo", "Bar"])
+    assert run_path.name == "kneipenquiz.pubquizrun.json"
+    run = load_run(run_path)
+    assert run.template_title == "Kneipenquiz"
+    assert [team.name for team in run.teams] == ["Foo", "Bar"]
+    assert len({team.id for team in run.teams}) == 2
+    assert run.started_at and run.finished_at is None
+    # the run is independent from the template
+    template = load_quiz(template_path)
+    template.title = "Edited later"
+    save_quiz(template, template_path)
+    assert load_run(run_path).template_title == "Kneipenquiz"
+
+
+def test_start_run_needs_unique_named_teams(tmp_path):
+    template_path = create_quiz(tmp_path / "library", "Quiz")
+    with pytest.raises(PubquizzerError):
+        start_run(tmp_path / "library", template_path, [])
+    with pytest.raises(PubquizzerError):
+        start_run(tmp_path / "library", template_path, ["Foo", " foo "])
+
+
+def test_start_run_collision_gets_suffix(tmp_path):
+    template_path = create_quiz(tmp_path / "library", "Quiz")
+    start_run(tmp_path / "library", template_path, ["A"])
+    second = start_run(tmp_path / "library", template_path, ["B"])
+    assert second.name == "quiz (2).pubquizrun.json"
+
+
+def test_run_add_team_mid_run(tmp_path):
+    from pubquizzer.core.models import ValidationError
+
+    template_path = create_quiz(tmp_path, "Quiz")
+    run = QuizRun.from_template(load_quiz(template_path), [Team(id="t1", name="Alpha")])
+    team = run.add_team(" Beta ")
+    assert team.name == "Beta" and team.id
+    assert [t.name for t in run.teams] == ["Alpha", "Beta"]
+    with pytest.raises(ValidationError):
+        run.add_team("alpha")  # case-insensitive duplicate
+    with pytest.raises(ValidationError):
+        run.add_team("  ")

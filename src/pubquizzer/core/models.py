@@ -467,6 +467,17 @@ class QuizRun:
                 return team
         raise ValidationError(f"unknown team id '{team_id}'")
 
+    def add_team(self, name: str, color: str = "#A8D5BA") -> Team:
+        """Add a team mid-run (host action, Q7); returns the new team."""
+        name = name.strip()
+        _check_text(name, "team name")
+        if any(team.name.casefold() == name.casefold() for team in self.teams):
+            raise ValidationError(f"team '{name}' already exists")
+        team = Team(id=new_id("team"), name=name, color=color)
+        self.teams = self.teams + (team,)
+        self.touch()
+        return team
+
     def record(self, question_id: str) -> AnswerRecord:
         """Return (creating if needed) the answer record of a question."""
         if question_id not in self.quiz.question_ids():

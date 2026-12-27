@@ -130,6 +130,10 @@ clarifications" section; both lists are kept in sync.
 | D20 | Explicit save (Ctrl+S, dirty title, leave-prompt) plus optional debounced autosave in settings (off by default) |
 | D21 | Creator edits round titles, per-round timers and quiz/round theme colours; reordering via up/down + duplicate, position-indexed core logic so drag & drop can follow later |
 | D22 | Dedicated editors for all four question types via an extensible per-type editor registry; unknown types fall back to raw JSON |
+| Q4 | Scorer is a view-stack page (like the creator), not a dialog |
+| Q5 | Runs start via a "Start quiz…" action on a template in the picker; a small dialog collects team names, then the `*.pubquizrun.json` is created |
+| Q6 | Automatic score suggestion pre-fills the question's maximum points (weight); the host edits as needed |
+| Q7 | Run autosave is always on (debounced); "End quiz" sets `finished_at` and makes the run read-only (reopenable); host may correct/delete past entries with live leaderboard recalculation |
 
 ## Licence
 

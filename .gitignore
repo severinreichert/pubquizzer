@@ -33,6 +33,10 @@ library/
 *.spec.bak
 build-onefile/
 AppDir/
-linuxdeploy-*.AppImage
-appimagetool-*.AppImage
+# covers the packaged tool AppImages (linuxdeploy, appimagetool) too
 *.AppImage
+
+# local copies of release artifacts (reproducing the packaging workflow)
+release/
+*.zip
+*.tar.gz

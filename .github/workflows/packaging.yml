@@ -73,6 +73,16 @@ jobs:
       - name: Package archives + AppImage (Linux)
         if: runner.os == 'Linux'
         shell: bash
+        env:
+          # The runner images ship FUSE 3 only; the AppImage runtime falls
+          # back to extract-and-run. Exported for the whole step so the
+          # downloaded tools *and* the appimagetool that linuxdeploy execs
+          # internally all run without libfuse2 (audit F1).
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          # Deterministic output name (audit F2): without this, appimagetool
+          # autogenerates a name and a `./*.AppImage` glob would also match
+          # the two downloaded tool AppImages in the cwd.
+          LDAI_OUTPUT: "pubquizzer-$VERSION-linux-x86_64.AppImage"
         run: |
           tar -czf "pubquizzer-$VERSION-linux-onedir.tar.gz" -C dist/onedir pubquizzer
           mkdir -p AppDir/usr/bin
@@ -82,8 +92,7 @@ jobs:
           wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x linuxdeploy-x86_64.AppImage appimagetool-x86_64.AppImage
           PATH="$PWD:$PATH" ./linuxdeploy-x86_64.AppImage --appdir AppDir --output appimage
-          mv ./*.AppImage "pubquizzer-$VERSION-linux-x86_64.AppImage"
-          APPIMAGE_EXTRACT_AND_RUN=1 "./pubquizzer-$VERSION-linux-x86_64.AppImage" --version
+          "./pubquizzer-$VERSION-linux-x86_64.AppImage" --version
       - uses: actions/upload-artifact@v4
         with:
           name: pubquizzer-${{ env.VERSION }}-${{ matrix.name }}

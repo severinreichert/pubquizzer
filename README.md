@@ -3,7 +3,7 @@
 Desktop application to **create, present and score pub quizzes** - open source, runs on
 Windows and Linux.
 
-> Status: **Step 6 of 7 implemented** (domain core, library view, creator view, scorer view, presenter window, design pass).
+> Status: **Step 7 of 7 implemented** (domain core, library view, creator view, scorer view, presenter window, design pass, packaged binaries).
 
 ## What it does
 

@@ -85,13 +85,18 @@ jobs:
           LDAI_OUTPUT: "pubquizzer-$VERSION-linux-x86_64.AppImage"
         run: |
           tar -czf "pubquizzer-$VERSION-linux-onedir.tar.gz" -C dist/onedir pubquizzer
-          mkdir -p AppDir/usr/bin
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
           cp -r dist/onedir/pubquizzer/. AppDir/usr/bin/
-          cp packaging/linux/pubquizzer.desktop AppDir/
+          cp packaging/linux/pubquizzer.desktop AppDir/usr/share/applications/pubquizzer.desktop
+          cp packaging/linux/pubquizzer.png AppDir/usr/share/icons/hicolor/256x256/apps/pubquizzer.png
           wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
           wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x linuxdeploy-x86_64.AppImage appimagetool-x86_64.AppImage
-          PATH="$PWD:$PATH" ./linuxdeploy-x86_64.AppImage --appdir AppDir --output appimage
+          PATH="$PWD:$PATH" ./linuxdeploy-x86_64.AppImage \
+            --appdir AppDir \
+            --desktop-file AppDir/usr/share/applications/pubquizzer.desktop \
+            --icon-file packaging/linux/pubquizzer.png \
+            --output appimage
           "./pubquizzer-$VERSION-linux-x86_64.AppImage" --version
       - uses: actions/upload-artifact@v4
         with:
